@@ -100,14 +100,28 @@ public class ReportFilterBar extends HorizontalLayout {
         storeBox.clear();
         Integer storeId = defaultStoreId != null ? defaultStoreId
                 : scope == null ? null : scope.getLoginStoreId();
-        if (storeId != null) {
-            selectDefault(brands, storeId, scope);
+        boolean storeSelected = storeId != null && selectDefault(brands, storeId, scope);
+        if (!storeSelected && !brands.isEmpty()) {
+            Integer loginBrandId = scope == null ? null : scope.getLoginBrandId();
+            OrganizationTreeDto.BrandNode brand = loginBrandId != null && loginBrandId > 0
+                    ? brands.stream()
+                            .filter(node -> loginBrandId.equals(node.getId()))
+                            .findFirst()
+                            .orElse(null)
+                    : null;
+            if (brand == null) {
+                brand = brands.getFirst();
+            }
+            brandBox.setValue(brand);
+            List<OrganizationTreeDto.ChainNode> chains = filterChains(brand, scope);
+            chainBox.setItems(chains);
+            chainBox.setEnabled(scope == null || (!scope.isChainLocked() && chains.size() > 1));
         }
         initializing = false;
     }
 
-    private void selectDefault(List<OrganizationTreeDto.BrandNode> brands, Integer storeId,
-                               ScopeService.ScopeSnapshot scope) {
+    private boolean selectDefault(List<OrganizationTreeDto.BrandNode> brands, Integer storeId,
+                                  ScopeService.ScopeSnapshot scope) {
         for (OrganizationTreeDto.BrandNode brand : brands) {
             List<OrganizationTreeDto.ChainNode> chains = filterChains(brand, scope);
             for (OrganizationTreeDto.ChainNode chain : chains) {
@@ -121,11 +135,12 @@ public class ReportFilterBar extends HorizontalLayout {
                         storeBox.setItems(stores);
                         storeBox.setEnabled(scope == null || (!scope.isStoreLocked() && stores.size() > 1));
                         storeBox.setValue(store);
-                        return;
+                        return true;
                     }
                 }
             }
         }
+        return false;
     }
 
     private void onBrandChanged(OrganizationTreeDto.BrandNode brand) {

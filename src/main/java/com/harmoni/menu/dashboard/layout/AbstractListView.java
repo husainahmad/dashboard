@@ -215,7 +215,7 @@ public abstract class AbstractListView extends VerticalLayout {
                         .orElse(null);
             }
             BrandDto selected = keep != null ? keep
-                    : scope == null ? brandOptions.getFirst() : scope.defaultBrand(brandOptions);
+                    : scope == null ? brandOptions.getFirst() : scope.resolveBrand(brandOptions, keepId);
             brandFilter.setValue(selected);
             afterLoad.run();
         }), error -> UiUtil.safeAccess(ui, () ->
@@ -232,7 +232,7 @@ public abstract class AbstractListView extends VerticalLayout {
      */
     protected Integer selectedBrandId(AccessService access) {
         BrandDto selected = brandFilter.getValue();
-        if (selected != null && selected.getId() != null) {
+        if (selected != null && selected.getId() != null && selected.getId() > 0) {
             return selected.getId();
         }
         return sessionBrandId(access);
@@ -269,7 +269,8 @@ public abstract class AbstractListView extends VerticalLayout {
         if (store == null || store.getChainDto() == null) {
             return null;
         }
-        return store.getChainDto().getBrandId();
+        Integer brandId = store.getChainDto().getBrandId();
+        return brandId != null && brandId > 0 ? brandId : null;
     }
 
     /**

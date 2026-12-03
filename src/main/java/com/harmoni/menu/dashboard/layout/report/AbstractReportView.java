@@ -2,7 +2,6 @@ package com.harmoni.menu.dashboard.layout.report;
 
 import com.harmoni.menu.dashboard.layout.ai.AiContextProvider;
 import com.harmoni.menu.dashboard.layout.ai.AiPageContext;
-import com.harmoni.menu.dashboard.layout.ai.AiTools;
 import com.harmoni.menu.dashboard.layout.util.Css;
 import com.harmoni.menu.dashboard.layout.util.GridSkeleton;
 import com.harmoni.menu.dashboard.layout.util.LoadingBar;
@@ -19,7 +18,9 @@ import org.apache.commons.lang3.ObjectUtils;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Shared shell for the five order service reports.
@@ -102,28 +103,34 @@ public abstract class AbstractReportView extends VerticalLayout implements AiCon
 
     @Override
     public AiPageContext aiPageContext() {
-        StringBuilder summary = new StringBuilder();
-        summary.append(Messages.get("ai.context.description")).append(": ")
-                .append(getDescription()).append('\n');
-        if (range != null) {
-            summary.append(Messages.get("ai.context.dateRange")).append(": ")
-                    .append(DATE_FORMAT.format(range.start())).append(" - ")
-                    .append(DATE_FORMAT.format(range.end())).append('\n');
-        }
-        summary.append(Messages.get("ai.context.storeScope")).append(": ")
-                .append(storeIds.isEmpty()
-                        ? Messages.get("ai.context.currentStore")
-                        : String.join(", ", storeIds.stream().map(String::valueOf).toList()))
-                .append('\n');
-        String detail = reportContext();
-        if (detail != null && !detail.isBlank()) {
-            summary.append(detail);
-        }
-        return new AiPageContext(getTitle(), summary.toString(), AiTools.SALES_REPORT);
+        AiPageContext.Period period = range == null ? null
+                : new AiPageContext.Period(range.start().toString(), range.end().toString());
+        Map<String, Object> filters = new LinkedHashMap<>();
+        filters.put("storeScope", storeIds.isEmpty()
+                ? Messages.get("ai.context.currentStore")
+                : String.join(", ", storeIds.stream().map(String::valueOf).toList()));
+        return new AiPageContext("reports", getTitle(), period, filters, reportMetrics(), null,
+                List.of(Messages.get("dashboard.ai.suggest.reports")), reportInsights());
     }
 
-    protected String reportContext() {
-        return "";
+    /**
+     * The metrics the current report shows, used to ground the AI answer without
+     * an extra tool call.
+     *
+     * @return metric name to display-ready value; empty when no report is loaded
+     */
+    protected Map<String, Object> reportMetrics() {
+        return Map.of();
+    }
+
+    /**
+     * Facts computed from the current report, passed to the AI as
+     * {@code deterministicInsights}.
+     *
+     * @return insight name to display-ready value; empty when none apply
+     */
+    protected Map<String, Object> reportInsights() {
+        return Map.of();
     }
 
     /**

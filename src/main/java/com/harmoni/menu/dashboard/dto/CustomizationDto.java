@@ -27,6 +27,10 @@ public class CustomizationDto {
 
     private Integer id;
 
+    /** The brand this customization belongs to, or {@code null} to use the caller's store brand. */
+
+    private Integer brandId;
+
     /** The display name of the customization. */
 
     private String name;

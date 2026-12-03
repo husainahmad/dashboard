@@ -153,6 +153,9 @@ public class EmployeeDialog extends Dialog {
                 brandBox.setItemLabelGenerator(BrandDto::getName);
                 brandBox.setWidthFull();
                 preselectBrand();
+                if (brandBox.getValue() == null && !brands.isEmpty()) {
+                    brandBox.setValue(brands.getFirst());
+                }
                 scopeContainer.add(brandBox);
             }
             case ScopeLabels.CHAIN -> {

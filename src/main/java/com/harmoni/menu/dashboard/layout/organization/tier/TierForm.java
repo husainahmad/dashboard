@@ -244,6 +244,11 @@ public class TierForm extends FormLayout {
                         brandBox.setValue(brand);
                     });
         }
+        if (brandBox.getValue() == null && ObjectUtils.isNotEmpty(brands)) {
+            BrandDto brand = brands.getFirst();
+            tierDto.setBrandDto(brand);
+            brandBox.setValue(brand);
+        }
     }
 
 }

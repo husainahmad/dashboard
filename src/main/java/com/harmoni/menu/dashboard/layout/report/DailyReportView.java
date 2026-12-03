@@ -3,6 +3,7 @@ package com.harmoni.menu.dashboard.layout.report;
 import com.harmoni.menu.dashboard.dto.report.DailyProductReportDto;
 import com.harmoni.menu.dashboard.dto.report.DailyReportDto;
 import com.harmoni.menu.dashboard.layout.util.GridSkeleton;
+import com.harmoni.menu.dashboard.layout.util.InsightValues;
 import com.harmoni.menu.dashboard.layout.util.UiUtil;
 import com.harmoni.menu.dashboard.service.data.rest.AsyncRestClientReportService;
 import com.harmoni.menu.dashboard.util.Messages;
@@ -13,7 +14,9 @@ import com.vaadin.flow.component.grid.Grid;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Per-day product breakdown for a date range.
@@ -98,19 +101,56 @@ public class DailyReportView extends AbstractReportView {
             latestRows = flatten(result);
             grid.setItems(latestRows);
         }), error -> UiUtil.safeAccess(ui, () -> onReportFailed(error)),
-                range.startDateTime(), range.endDateTime(), storeIds);
+                range.startDateTime(), range.endDateTime(), storeIds, null);
     }
 
     @Override
-    protected String reportContext() {
+    protected Map<String, Object> reportMetrics() {
         if (latestRows.isEmpty()) {
-            return Messages.get("ai.context.noReportData") + "\n";
+            return Map.of();
         }
-        return latestRows.stream().limit(5)
-                .map(row -> row.productName() + ": " + (row.quantity() == null ? 0 : row.quantity())
-                        + " / " + TopProductReportView.money(row.netSales()))
-                .reduce((left, right) -> left + "\n" + right)
-                .orElse(Messages.get("ai.context.noReportData")) + "\n";
+        Map<String, Object> metrics = new LinkedHashMap<>();
+        metrics.put("totalUnits", totalUnits());
+        metrics.put("totalNetSales", InsightValues.money(sumNetSales()));
+        metrics.put("days", netSalesByDay().size());
+        return metrics;
+    }
+
+    @Override
+    protected Map<String, Object> reportInsights() {
+        if (latestRows.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, BigDecimal> perDay = netSalesByDay();
+        Map<String, Object> insights = new LinkedHashMap<>();
+        String average = InsightValues.average(sumNetSales(), perDay.size());
+        if (average != null) {
+            insights.put("averageNetSalesPerDay", average);
+        }
+        perDay.entrySet().stream()
+                .max(Map.Entry.comparingByValue())
+                .ifPresent(day -> insights.put("bestDayByNetSales", day.getKey()
+                        + " (" + InsightValues.money(day.getValue()) + ")"));
+        return insights;
+    }
+
+    private int totalUnits() {
+        return latestRows.stream().mapToInt(row -> row.quantity() == null ? 0 : row.quantity()).sum();
+    }
+
+    private BigDecimal sumNetSales() {
+        return latestRows.stream()
+                .map(row -> row.netSales() == null ? BigDecimal.ZERO : row.netSales())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private Map<String, BigDecimal> netSalesByDay() {
+        Map<String, BigDecimal> totals = new LinkedHashMap<>();
+        for (DailyRow row : latestRows) {
+            String day = row.date() == null ? "-" : row.date();
+            totals.merge(day, row.netSales() == null ? BigDecimal.ZERO : row.netSales(), BigDecimal::add);
+        }
+        return totals;
     }
 
     /**

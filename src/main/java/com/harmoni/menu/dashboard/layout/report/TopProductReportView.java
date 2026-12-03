@@ -2,6 +2,7 @@ package com.harmoni.menu.dashboard.layout.report;
 
 import com.harmoni.menu.dashboard.dto.report.TopProductReportDto;
 import com.harmoni.menu.dashboard.layout.util.GridSkeleton;
+import com.harmoni.menu.dashboard.layout.util.InsightValues;
 import com.harmoni.menu.dashboard.layout.util.UiUtil;
 import com.harmoni.menu.dashboard.service.data.rest.AsyncRestClientReportService;
 import com.harmoni.menu.dashboard.util.Messages;
@@ -10,7 +11,10 @@ import com.vaadin.flow.component.grid.ColumnTextAlign;
 import com.vaadin.flow.component.grid.Grid;
 
 import java.math.BigDecimal;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Best selling products for a date range, ranked by revenue.
@@ -87,20 +91,47 @@ public class TopProductReportView extends AbstractReportView {
             latestRows = result == null ? List.of() : result;
             grid.setItems(latestRows);
         }), error -> UiUtil.safeAccess(ui, () -> onReportFailed(error)),
-                range.startDateTime(), range.endDateTime(), 0, storeIds);
+                range.startDateTime(), range.endDateTime(), 0, storeIds, null);
     }
 
     @Override
-    protected String reportContext() {
-        if (latestRows.isEmpty()) {
-            return Messages.get("ai.context.noReportData") + "\n";
+    protected Map<String, Object> reportMetrics() {
+        TopProductReportDto top = topProduct();
+        if (top == null) {
+            return Map.of();
         }
-        return latestRows.stream().limit(5)
-                .map(row -> row.getProductName() + ": "
-                        + (row.getQuantitySold() == null ? 0 : row.getQuantitySold()) + " / "
-                        + money(row.getTotalSales()))
-                .reduce((left, right) -> left + "\n" + right)
-                .orElse(Messages.get("ai.context.noReportData")) + "\n";
+        Map<String, Object> metrics = new LinkedHashMap<>();
+        metrics.put("topProductName", top.getProductName());
+        metrics.put("topProductUnits", units(top));
+        metrics.put("listedProducts", latestRows.size());
+        metrics.put("listedUnits", latestRows.stream()
+                .mapToInt(TopProductReportView::units).sum());
+        return metrics;
+    }
+
+    @Override
+    protected Map<String, Object> reportInsights() {
+        TopProductReportDto top = topProduct();
+        int listedUnits = latestRows.stream().mapToInt(TopProductReportView::units).sum();
+        if (top == null || listedUnits <= 0) {
+            return Map.of();
+        }
+        Map<String, Object> insights = new LinkedHashMap<>();
+        insights.put("topProductShareOfListedUnits",
+                InsightValues.percent(units(top), listedUnits)
+                        + " of the listed top-product units (" + top.getProductName() + ")");
+        insights.put("topProductRevenue", money(top.getTotalSales()));
+        return insights;
+    }
+
+    private TopProductReportDto topProduct() {
+        return latestRows.stream()
+                .max(Comparator.comparingInt(TopProductReportView::units))
+                .orElse(null);
+    }
+
+    private static int units(TopProductReportDto product) {
+        return product == null || product.getQuantitySold() == null ? 0 : product.getQuantitySold();
     }
 
     /**

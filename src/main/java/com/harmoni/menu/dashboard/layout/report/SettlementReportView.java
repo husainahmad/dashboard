@@ -3,6 +3,7 @@ package com.harmoni.menu.dashboard.layout.report;
 import com.harmoni.menu.dashboard.dto.report.SettlementReportDto;
 import com.harmoni.menu.dashboard.layout.component.StatCard;
 import com.harmoni.menu.dashboard.layout.util.Css;
+import com.harmoni.menu.dashboard.layout.util.InsightValues;
 import com.harmoni.menu.dashboard.layout.util.UiUtil;
 import com.harmoni.menu.dashboard.service.data.rest.AsyncRestClientReportService;
 import com.harmoni.menu.dashboard.util.Messages;
@@ -16,6 +17,7 @@ import org.apache.commons.lang3.ObjectUtils;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -105,7 +107,7 @@ public class SettlementReportView extends AbstractReportView {
             onReportLoaded();
             render(result);
         }), error -> UiUtil.safeAccess(ui, () -> onReportFailed(error)),
-                range.startDateTime(), range.endDateTime(), storeIds);
+                range.startDateTime(), range.endDateTime(), storeIds, null);
     }
 
     /**
@@ -146,16 +148,40 @@ public class SettlementReportView extends AbstractReportView {
     }
 
     @Override
-    protected String reportContext() {
+    protected Map<String, Object> reportMetrics() {
         if (latestReport == null) {
-            return Messages.get("ai.context.noReportData") + "\n";
+            return Map.of();
         }
-        return Messages.get("report.settlement.orders") + ": " + latestReport.getTotalOrders() + "\n"
-                + Messages.get("report.settlement.gross") + ": " + UiUtil.rupiah(latestReport.getTotalSales()) + "\n"
-                + Messages.get("report.settlement.net") + ": " + UiUtil.rupiah(latestReport.getTotalNetSales()) + "\n"
-                + Messages.get("report.settlement.discount") + ": " + UiUtil.rupiah(latestReport.getTotalDiscounts()) + "\n"
-                + Messages.get("report.settlement.tax") + ": " + UiUtil.rupiah(latestReport.getTotalTax()) + "\n"
-                + Messages.get("report.settlement.refunds") + ": " + UiUtil.rupiah(latestReport.getTotalRefunds()) + "\n";
+        Map<String, Object> metrics = new LinkedHashMap<>();
+        metrics.put("totalOrders", latestReport.getTotalOrders());
+        metrics.put("totalSales", InsightValues.money(latestReport.getTotalSales()));
+        metrics.put("totalNetSales", InsightValues.money(latestReport.getTotalNetSales()));
+        metrics.put("totalDiscounts", InsightValues.money(latestReport.getTotalDiscounts()));
+        metrics.put("totalTax", InsightValues.money(latestReport.getTotalTax()));
+        metrics.put("totalRefunds", InsightValues.money(latestReport.getTotalRefunds()));
+        return metrics;
+    }
+
+    @Override
+    protected Map<String, Object> reportInsights() {
+        if (latestReport == null) {
+            return Map.of();
+        }
+        BigDecimal sales = latestReport.getTotalSales();
+        Map<String, Object> insights = new LinkedHashMap<>();
+        addInsight(insights, "averageOrderValue",
+                InsightValues.average(sales, latestReport.getTotalOrders()));
+        addInsight(insights, "refundRateOfSales",
+                InsightValues.percent(latestReport.getTotalRefunds(), sales));
+        addInsight(insights, "discountRateOfSales",
+                InsightValues.percent(latestReport.getTotalDiscounts(), sales));
+        return insights;
+    }
+
+    private static void addInsight(Map<String, Object> insights, String key, String value) {
+        if (value != null) {
+            insights.put(key, value);
+        }
     }
 
     /**

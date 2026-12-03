@@ -3,6 +3,7 @@ package com.harmoni.menu.dashboard.layout.report;
 import com.harmoni.menu.dashboard.dto.report.OrderVolumeReportDto;
 import com.harmoni.menu.dashboard.layout.component.StatCard;
 import com.harmoni.menu.dashboard.layout.util.Css;
+import com.harmoni.menu.dashboard.layout.util.InsightValues;
 import com.harmoni.menu.dashboard.layout.util.UiUtil;
 import com.harmoni.menu.dashboard.service.data.rest.AsyncRestClientReportService;
 import com.harmoni.menu.dashboard.util.Messages;
@@ -12,6 +13,9 @@ import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * How many orders the store took over a date range, split by peak and off-peak
@@ -93,7 +97,7 @@ public class OrderVolumeReportView extends AbstractReportView {
             onReportLoaded();
             render(result);
         }), error -> UiUtil.safeAccess(ui, () -> onReportFailed(error)),
-                range.startDateTime(), range.endDateTime(), storeIds);
+                range.startDateTime(), range.endDateTime(), storeIds, null);
     }
 
     /**
@@ -115,14 +119,26 @@ public class OrderVolumeReportView extends AbstractReportView {
     }
 
     @Override
-    protected String reportContext() {
+    protected Map<String, Object> reportMetrics() {
         if (latestReport == null) {
-            return Messages.get("ai.context.noReportData") + "\n";
+            return Map.of();
         }
-        return Messages.get("report.orderVolume.total") + ": " + value(latestReport.getTotalOrders()) + "\n"
-                + Messages.get("report.orderVolume.peak") + ": " + value(latestReport.getPeakTimeOrders()) + "\n"
-                + Messages.get("report.orderVolume.offPeak") + ": "
-                + value(latestReport.getNonPeakTimeOrders()) + "\n";
+        Map<String, Object> metrics = new LinkedHashMap<>();
+        metrics.put("totalOrders", value(latestReport.getTotalOrders()));
+        metrics.put("peakTimeOrders", value(latestReport.getPeakTimeOrders()));
+        metrics.put("offPeakTimeOrders", value(latestReport.getNonPeakTimeOrders()));
+        return metrics;
+    }
+
+    @Override
+    protected Map<String, Object> reportInsights() {
+        if (latestReport == null) {
+            return Map.of();
+        }
+        int peak = value(latestReport.getPeakTimeOrders());
+        int offPeak = value(latestReport.getNonPeakTimeOrders());
+        String share = InsightValues.percent(peak, peak + offPeak);
+        return share == null ? Map.of() : Map.of("peakHourOrderShare", share);
     }
 
     /**

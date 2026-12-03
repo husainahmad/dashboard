@@ -68,8 +68,10 @@ public class AsyncRestClientReportService extends AsyncRestClientBase {
      */
     public void getSettlementAsync(AsyncRestCallback<SettlementReportDto> callback,
                                    AsyncRestCallback<Throwable> errorCallback,
-                                   LocalDateTime start, LocalDateTime end, List<Integer> storeIds) {
-        makeAsyncRequest(buildReportUri(reportProperties.getUrl().getSettlement(), start, end, null, storeIds),
+                                   LocalDateTime start, LocalDateTime end, List<Integer> storeIds,
+                                   String orderType) {
+        makeAsyncRequest(buildReportUri(reportProperties.getUrl().getSettlement(), start, end, null, storeIds,
+                        orderType),
                 new TypeReference<SettlementReportDto>() {
                 }, callback, errorCallback);
     }
@@ -85,9 +87,10 @@ public class AsyncRestClientReportService extends AsyncRestClientBase {
      */
     public void getTopProductsAsync(AsyncRestCallback<List<TopProductReportDto>> callback,
                                     AsyncRestCallback<Throwable> errorCallback,
-                                    LocalDateTime start, LocalDateTime end, int limit, List<Integer> storeIds) {
+                                    LocalDateTime start, LocalDateTime end, int limit, List<Integer> storeIds,
+                                    String orderType) {
         makeAsyncRequest(buildReportUri(reportProperties.getUrl().getTopProducts(), start, end,
-                        limit > 0 ? limit : DEFAULT_TOP_PRODUCT_LIMIT, storeIds),
+                        limit > 0 ? limit : DEFAULT_TOP_PRODUCT_LIMIT, storeIds, orderType),
                 new TypeReference<List<TopProductReportDto>>() {
                 }, callback, errorCallback);
     }
@@ -102,8 +105,8 @@ public class AsyncRestClientReportService extends AsyncRestClientBase {
      */
     public void getDailyAsync(AsyncRestCallback<List<DailyReportDto>> callback,
                               AsyncRestCallback<Throwable> errorCallback,
-                              LocalDateTime start, LocalDateTime end, List<Integer> storeIds) {
-        makeAsyncRequest(buildReportUri(reportProperties.getUrl().getDaily(), start, end, null, storeIds),
+                              LocalDateTime start, LocalDateTime end, List<Integer> storeIds, String orderType) {
+        makeAsyncRequest(buildReportUri(reportProperties.getUrl().getDaily(), start, end, null, storeIds, orderType),
                 new TypeReference<List<DailyReportDto>>() {
                 }, callback, errorCallback);
     }
@@ -118,8 +121,8 @@ public class AsyncRestClientReportService extends AsyncRestClientBase {
      */
     public void getSalesAsync(AsyncRestCallback<List<ProductSalesReportDto>> callback,
                               AsyncRestCallback<Throwable> errorCallback,
-                              LocalDateTime start, LocalDateTime end, List<Integer> storeIds) {
-        makeAsyncRequest(buildReportUri(reportProperties.getUrl().getSales(), start, end, null, storeIds),
+                              LocalDateTime start, LocalDateTime end, List<Integer> storeIds, String orderType) {
+        makeAsyncRequest(buildReportUri(reportProperties.getUrl().getSales(), start, end, null, storeIds, orderType),
                 new TypeReference<List<ProductSalesReportDto>>() {
                 }, callback, errorCallback);
     }
@@ -134,8 +137,10 @@ public class AsyncRestClientReportService extends AsyncRestClientBase {
      */
     public void getOrderVolumeAsync(AsyncRestCallback<OrderVolumeReportDto> callback,
                                     AsyncRestCallback<Throwable> errorCallback,
-                                    LocalDateTime start, LocalDateTime end, List<Integer> storeIds) {
-        makeAsyncRequest(buildReportUri(reportProperties.getUrl().getOrderVolume(), start, end, null, storeIds),
+                                    LocalDateTime start, LocalDateTime end, List<Integer> storeIds,
+                                    String orderType) {
+        makeAsyncRequest(buildReportUri(reportProperties.getUrl().getOrderVolume(), start, end, null, storeIds,
+                        orderType),
                 new TypeReference<OrderVolumeReportDto>() {
                 }, callback, errorCallback);
     }
@@ -147,10 +152,11 @@ public class AsyncRestClientReportService extends AsyncRestClientBase {
      * @param start   range start, inclusive
      * @param end     range end, inclusive
      * @param limit   maximum rows, or {@code null} to leave the service default
+     * @param orderType the order-type code to scope to, or {@code null} for all channels
      * @return the fully built report URI
      */
     String buildReportUri(String baseUrl, LocalDateTime start, LocalDateTime end, Integer limit,
-                          List<Integer> storeIds) {
+                          List<Integer> storeIds, String orderType) {
         UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(baseUrl)
                 .queryParam("start", RANGE_FORMAT.format(start))
                 .queryParam("end", RANGE_FORMAT.format(end));
@@ -161,6 +167,9 @@ public class AsyncRestClientReportService extends AsyncRestClientBase {
             builder.queryParam("storeIds", storeIds.stream()
                     .map(String::valueOf)
                     .collect(Collectors.joining(",")));
+        }
+        if (orderType != null && !orderType.isBlank()) {
+            builder.queryParam("orderType", orderType);
         }
         return builder.toUriString();
     }

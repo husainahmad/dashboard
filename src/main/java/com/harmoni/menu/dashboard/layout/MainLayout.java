@@ -17,7 +17,7 @@ import com.harmoni.menu.dashboard.layout.util.ThemeUtil;
 import com.harmoni.menu.dashboard.layout.util.UiUtil;
 import com.harmoni.menu.dashboard.service.AccessService;
 import com.harmoni.menu.dashboard.service.AuthorizationService;
-import com.harmoni.menu.dashboard.service.data.rest.GrowthRestClientService;
+import com.harmoni.menu.dashboard.service.data.rest.AsyncRestClientGrowthService;
 import com.harmoni.menu.dashboard.util.ObjectUtil;
 import com.harmoni.menu.dashboard.util.VaadinSessionUtil;
 import com.harmoni.menu.dashboard.util.Messages;
@@ -81,11 +81,11 @@ public class MainLayout extends AppLayout
      * @param accessService resolves the logged-in user for the header menu
      */
     public MainLayout(AccessService accessService, AuthorizationService authorizationService,
-                      RbacProperties rbacProperties, GrowthRestClientService growthRestClientService) {
+                      RbacProperties rbacProperties, AsyncRestClientGrowthService growthClient) {
         this.accessService = accessService;
         this.authorizationService = authorizationService;
         this.rbacProperties = rbacProperties;
-        this.dashboardAiPanel = new DashboardAiPanel(growthRestClientService, this::currentAiContext);
+        this.dashboardAiPanel = new DashboardAiPanel(growthClient, this::currentAiContext);
         contentShell.addClassName("dashboard-ai-shell");
         contentShell.setSizeFull();
         super.setContent(contentShell);
@@ -146,6 +146,7 @@ public class MainLayout extends AppLayout
                 VaadinIcon.SPARK_LINE.create(), event -> dashboardAiPanel.toggle());
         button.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
         button.addClassName("app-ai-button");
+        dashboardAiPanel.setReturnFocusTarget(button);
         return button;
     }
 
@@ -155,7 +156,7 @@ public class MainLayout extends AppLayout
             return provider.aiPageContext();
         }
         String title = pageTitle(content);
-        return new AiPageContext(title, Messages.get("dashboard.ai.noPageData", title), "");
+        return new AiPageContext("unknown", title, null, null, null, null, null);
     }
 
     private static String pageTitle(Component content) {
@@ -296,6 +297,7 @@ public class MainLayout extends AppLayout
 
     @Override
     protected void onAttach(AttachEvent attachEvent) {
+        DashboardAiPanel.register(attachEvent.getUI(), dashboardAiPanel);
         ThemeUtil.applySavedTheme(attachEvent.getUI(),
                 dark -> themeToggle.setIcon(dark ? sunIcon : moonIcon));
         broadcasterRegistration = Broadcaster.register(this::acceptNotification);

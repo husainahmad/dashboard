@@ -1,11 +1,14 @@
 package com.harmoni.menu.dashboard.layout.component;
 
-import com.harmoni.menu.dashboard.dto.growth.DashboardAiAnswerDto;
+import com.harmoni.menu.dashboard.dto.ai.AiChatRequest;
+import com.harmoni.menu.dashboard.dto.ai.AiChatResponse;
 import com.harmoni.menu.dashboard.layout.ai.AiPageContext;
-import com.harmoni.menu.dashboard.service.data.rest.GrowthRestClientService;
+import com.harmoni.menu.dashboard.layout.util.UiUtil;
+import com.harmoni.menu.dashboard.service.data.rest.AsyncRestClientGrowthService;
 import com.harmoni.menu.dashboard.util.Messages;
-import com.harmoni.menu.dashboard.util.VaadinSessionUtil;
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.ComponentUtil;
+import com.vaadin.flow.component.Focusable;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.applayout.AppLayout;
 import com.vaadin.flow.component.button.Button;
@@ -22,30 +25,41 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 /**
  * Right-side assistant drawer opened from the application toolbar. It asks the
- * AI about the page context currently rendered by the active view.
+ * grounded AI agent about the page currently rendered by using the structured
+ * page context, then renders the answer with its insights, evidence and safe
+ * navigation actions.
  */
 @Slf4j
 public class DashboardAiPanel extends VerticalLayout {
 
     private static final String MESSAGE_CLASS = "dashboard-ai-message";
 
-    private final transient GrowthRestClientService client;
+    private static final Set<String> ALLOWED_ROUTES =
+            Set.of("/", "/report", "/product", "/promotion", "/category", "/customers");
+
+    private final AsyncRestClientGrowthService client;
     private final Supplier<AiPageContext> contextSupplier;
     private final TextArea question = new TextArea(Messages.get("dashboard.ai.question"));
-    private final Div answerArea = new Div();
+    private final VerticalLayout transcript = new VerticalLayout();
+    private final Div statusArea = new Div();
+    private final Div suggestionsArea = new Div();
     private final Button askButton = new Button(Messages.get("dashboard.ai.ask"), VaadinIcon.PAPERPLANE.create());
     private final Span contextLabel = new Span();
+    private final AtomicInteger requestToken = new AtomicInteger();
 
     private AppLayout host;
+    private Component returnFocusTarget;
     private AiPageContext currentContext;
+    private String conversationId;
+    private String lastAsked;
 
-    public DashboardAiPanel(GrowthRestClientService client, Supplier<AiPageContext> contextSupplier) {
+    public DashboardAiPanel(AsyncRestClientGrowthService client, Supplier<AiPageContext> contextSupplier) {
         this.client = client;
         this.contextSupplier = contextSupplier;
         this.currentContext = contextOrFallback(null);
@@ -61,12 +75,18 @@ public class DashboardAiPanel extends VerticalLayout {
 
         contextLabel.addClassName("dashboard-ai-context");
 
+        Button newChatButton = new Button(VaadinIcon.PLUS.create(), event -> newConversation());
+        newChatButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_ICON);
+        newChatButton.setAriaLabel(Messages.get("dashboard.ai.newChat"));
+        newChatButton.setTooltipText(Messages.get("dashboard.ai.newChat"));
+        newChatButton.addClassName("dashboard-ai-new-chat");
+
         Button closeButton = new Button(VaadinIcon.CLOSE_SMALL.create(), event -> close());
         closeButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_ICON);
         closeButton.setAriaLabel(Messages.get(Messages.Keys.ACTION_CLOSE));
         closeButton.addClassName("dashboard-ai-panel-close");
 
-        HorizontalLayout header = new HorizontalLayout(title, contextLabel, closeButton);
+        HorizontalLayout header = new HorizontalLayout(title, contextLabel, newChatButton, closeButton);
         header.addClassName("dashboard-ai-panel-header");
         header.setWidthFull();
         header.setPadding(false);
@@ -75,14 +95,37 @@ public class DashboardAiPanel extends VerticalLayout {
         header.setFlexGrow(1, title);
 
         question.setWidthFull();
-        question.setMinHeight("7rem");
+        question.setMinHeight("4.5rem");
         question.setMaxLength(2000);
         question.addClassName("dashboard-ai-question");
-        question.getElement().addEventListener("keydown", event -> {}).stopPropagation();
+        question.getElement()
+                .addEventListener("keydown", event -> {
+                    if (!askButton.isEnabled()) {
+                        return;
+                    }
+                    String key = event.getEventData().getString("event.key");
+                    boolean modifier = event.getEventData().getBoolean("event.ctrlKey")
+                            || event.getEventData().getBoolean("event.metaKey");
+                    if (modifier && "Enter".equals(key)) {
+                        ask();
+                    }
+                })
+                .addEventData("event.key")
+                .addEventData("event.ctrlKey")
+                .addEventData("event.metaKey")
+                .stopPropagation();
 
-        answerArea.addClassName("dashboard-ai-answer");
-        answerArea.getElement().setAttribute("aria-live", "polite");
+        transcript.addClassName("dashboard-ai-answer");
+        transcript.getElement().setAttribute("aria-live", "polite");
+        transcript.setPadding(false);
+        transcript.setSpacing(true);
+        transcript.setWidthFull();
+
+        statusArea.addClassName("dashboard-ai-status");
+        suggestionsArea.addClassName("dashboard-ai-suggestions");
+
         updateContextLabel();
+        refreshSuggestions();
         showHint();
 
         askButton.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
@@ -95,18 +138,59 @@ public class DashboardAiPanel extends VerticalLayout {
         actions.setSpacing(false);
         actions.setJustifyContentMode(FlexComponent.JustifyContentMode.END);
 
-        add(header, question, actions, answerArea);
-        setFlexGrow(1, answerArea);
+        add(header, transcript, suggestionsArea, question, actions);
+        setFlexGrow(1, transcript);
     }
 
     public void attachTo(AppLayout hostLayout) {
         this.host = hostLayout;
     }
 
+    /**
+     * Sets the control that opened the drawer so focus can return to it when the
+     * drawer closes.
+     *
+     * @param target the control to focus on close, or {@code null}
+     */
+    public void setReturnFocusTarget(Component target) {
+        this.returnFocusTarget = target;
+    }
+
+    /**
+     * Makes this panel reachable from the views rendered inside the same UI, so
+     * contextual "Explain with AI" buttons can open it with a pre-filled
+     * question.
+     *
+     * @param ui    the UI the panel belongs to
+     * @param panel the panel to register
+     */
+    public static void register(UI ui, DashboardAiPanel panel) {
+        if (ui != null && panel != null) {
+            ComponentUtil.setData(ui, DashboardAiPanel.class, panel);
+        }
+    }
+
+    /**
+     * Opens the assistant for the source component's page and asks the given
+     * question. Does nothing when the panel is not registered for the UI.
+     *
+     * @param source   the component the user acted on
+     * @param question the question to pre-fill and ask
+     */
+    public static void requestExplain(Component source, String question) {
+        if (source == null) {
+            return;
+        }
+        source.getUI().ifPresent(ui -> {
+            DashboardAiPanel panel = ComponentUtil.getData(ui, DashboardAiPanel.class);
+            if (panel != null) {
+                panel.openWith(question);
+            }
+        });
+    }
+
     public void open() {
-        currentContext = contextOrFallback(contextSupplier.get());
-        updateContextLabel();
-        showHint();
+        applyContext(contextOrFallback(contextSupplier.get()));
 
         if (host != null) {
             host.getElement().setAttribute("ai-drawer-open", "");
@@ -114,9 +198,29 @@ public class DashboardAiPanel extends VerticalLayout {
         question.focus();
     }
 
+    /**
+     * Opens the drawer and immediately asks the given question using the current
+     * page context.
+     *
+     * @param prefillQuestion the question to ask, ignored when blank
+     */
+    public void openWith(String prefillQuestion) {
+        open();
+        if (prefillQuestion != null && !prefillQuestion.isBlank()) {
+            question.setValue(prefillQuestion);
+            ask();
+        }
+    }
+
     public void close() {
+        requestToken.incrementAndGet();
+        askButton.setEnabled(true);
+        clearStatus();
         if (host != null) {
             host.getElement().removeAttribute("ai-drawer-open");
+        }
+        if (returnFocusTarget instanceof Focusable focusable && returnFocusTarget.isAttached()) {
+            focusable.focus();
         }
     }
 
@@ -133,11 +237,70 @@ public class DashboardAiPanel extends VerticalLayout {
     }
 
     public void onPageContextChanged(AiPageContext context) {
-        currentContext = contextOrFallback(context);
+        applyContext(contextOrFallback(context));
+    }
+
+    /**
+     * Starts a fresh conversation: clears the transcript, the stored
+     * conversation id and the input, and re-shows the page hint.
+     */
+    public void newConversation() {
+        requestToken.incrementAndGet();
+        askButton.setEnabled(true);
+        conversationId = null;
+        lastAsked = null;
+        transcript.removeAll();
+        clearStatus();
+        question.clear();
+        question.setInvalid(false);
+        refreshSuggestions();
+        showHint();
+    }
+
+    private void applyContext(AiPageContext next) {
+        if (!next.page().equals(currentContext.page())) {
+            requestToken.incrementAndGet();
+            askButton.setEnabled(true);
+            conversationId = null;
+            lastAsked = null;
+            transcript.removeAll();
+            clearStatus();
+        }
+        currentContext = next;
         updateContextLabel();
-        if (isOpen() && (question.getValue() == null || question.getValue().isBlank())) {
+        refreshSuggestions();
+        if (messageCount() == 0) {
             showHint();
         }
+    }
+
+    /**
+     * Counts rendered conversation messages, ignoring the transient status
+     * message (hint, loading or error) that shares the transcript.
+     *
+     * @return the number of user and assistant messages in the transcript
+     */
+    private int messageCount() {
+        return (int) transcript.getChildren()
+                .filter(component -> component != statusArea)
+                .count();
+    }
+
+    private void refreshSuggestions() {
+        suggestionsArea.removeAll();
+        for (String title : currentContext.suggestedQuestions()) {
+            if (title == null || title.isBlank()) {
+                continue;
+            }
+            Button chip = new Button(title, event -> {
+                question.setValue(title);
+                ask();
+            });
+            chip.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY_INLINE);
+            chip.addClassName("dashboard-ai-suggestion");
+            suggestionsArea.add(chip);
+        }
+        suggestionsArea.setVisible(suggestionsArea.getComponentCount() > 0);
     }
 
     private void ask() {
@@ -152,36 +315,76 @@ public class DashboardAiPanel extends VerticalLayout {
         AiPageContext context = contextOrFallback(contextSupplier.get());
         currentContext = context;
         updateContextLabel();
-        String token = VaadinSessionUtil.getAttribute(VaadinSessionUtil.JWT_TOKEN, String.class);
+        lastAsked = message;
+        appendMessage(new Span(message), "dashboard-ai-message--user");
+        question.clear();
+
         UI ui = getUI().orElse(null);
+        int token = requestToken.incrementAndGet();
         askButton.setEnabled(false);
         showLoading();
 
-        CompletableFuture.supplyAsync(() -> client.askDashboardAi(
-                        message, context.title(), context.toolName(), context.summary(), token))
-                .whenComplete((response, error) -> {
-                    if (ui == null) {
+        client.askAsync(new AiChatRequest(conversationId, message, context),
+                response -> UiUtil.safeAccess(ui, () -> {
+                    if (token != requestToken.get()) {
                         return;
                     }
-                    ui.access(() -> {
-                        askButton.setEnabled(true);
-                        if (error != null) {
-                            showError(error);
-                            return;
-                        }
-                        showAnswer(answerText(response));
-                    });
-                });
+                    askButton.setEnabled(true);
+                    showAnswer(response);
+                }),
+                error -> UiUtil.safeAccess(ui, () -> {
+                    if (token != requestToken.get()) {
+                        return;
+                    }
+                    askButton.setEnabled(true);
+                    showError(error);
+                }));
     }
 
     private void showHint() {
-        showMessage(Messages.get("dashboard.ai.hintForPage", currentContext.title()),
+        if (messageCount() > 0) {
+            return;
+        }
+        setStatus(new Span(Messages.get("dashboard.ai.hintForPage", currentContext.title())),
                 "dashboard-ai-message--hint");
     }
 
     private void showLoading() {
-        showMessage(Messages.get("dashboard.ai.thinkingForPage", currentContext.title()),
+        setStatus(new Span(Messages.get("dashboard.ai.thinkingForPage", currentContext.title())),
                 "dashboard-ai-message--loading");
+    }
+
+    private void clearStatus() {
+        statusArea.removeAll();
+        transcript.remove(statusArea);
+    }
+
+    private void setStatus(Component body, String modifier) {
+        statusArea.removeAll();
+        Div message = new Div();
+        message.addClassName(MESSAGE_CLASS);
+        message.addClassName(modifier);
+        body.addClassName("dashboard-ai-message-text");
+        message.add(body);
+        statusArea.add(message);
+        transcript.remove(statusArea);
+        transcript.add(statusArea);
+        scrollToBottom();
+    }
+
+    private void appendMessage(Component body, String modifier) {
+        Div message = new Div();
+        message.addClassName(MESSAGE_CLASS);
+        message.addClassName(modifier);
+        body.addClassName("dashboard-ai-message-text");
+        message.add(body);
+        transcript.add(message);
+        scrollToBottom();
+    }
+
+    private void scrollToBottom() {
+        getUI().ifPresent(ui -> transcript.getElement()
+                .executeJs("this.scrollTop = this.scrollHeight"));
     }
 
     private void updateContextLabel() {
@@ -190,60 +393,144 @@ public class DashboardAiPanel extends VerticalLayout {
     }
 
     private static AiPageContext contextOrFallback(AiPageContext context) {
-        String title = context == null || context.title() == null || context.title().isBlank()
-                ? Messages.get("dashboard.ai.unknownPage") : context.title();
-        String summary = context == null || context.summary() == null || context.summary().isBlank()
-                ? Messages.get("dashboard.ai.noPageData", title) : context.summary();
-        String toolName = context == null || context.toolName() == null ? "" : context.toolName();
-        return new AiPageContext(title, summary, toolName);
+        if (context != null) {
+            return context;
+        }
+        return new AiPageContext("unknown", Messages.get("dashboard.ai.unknownPage"),
+                null, null, null, null, null);
     }
 
-    private void showAnswer(String text) {
+    private void showAnswer(AiChatResponse response) {
+        clearStatus();
+        if (response == null) {
+            appendMessage(new Span(Messages.get("dashboard.ai.empty")), "dashboard-ai-message--error");
+            return;
+        }
+        if (response.conversationId() != null && !response.conversationId().isBlank()) {
+            this.conversationId = response.conversationId();
+        }
+
+        boolean structured = !response.insights().isEmpty() || !response.evidence().isEmpty()
+                || !response.actions().isEmpty() || !response.missingData().isEmpty();
+        if (!structured) {
+            appendMessage(answerBody(response.answer()), "dashboard-ai-message--answer");
+            return;
+        }
+
+        VerticalLayout content = new VerticalLayout();
+        content.setPadding(false);
+        content.setSpacing(true);
+        content.add(answerBody(response.answer()));
+
+        if (!response.insights().isEmpty()) {
+            VerticalLayout insights = new VerticalLayout();
+            insights.setPadding(false);
+            insights.setSpacing(false);
+            for (AiChatResponse.Insight insight : response.insights()) {
+                Span title = new Span(insight.title() == null ? "" : insight.title());
+                title.addClassName("promo-name");
+                Span description = new Span(insight.description() == null ? "" : insight.description());
+                description.addClassName("promo-meta");
+                VerticalLayout item = new VerticalLayout(title, description);
+                item.setPadding(false);
+                item.setSpacing(false);
+                insights.add(item);
+            }
+            content.add(insights);
+        }
+
+        if (!response.evidence().isEmpty()) {
+            VerticalLayout evidence = new VerticalLayout();
+            evidence.setPadding(false);
+            evidence.setSpacing(false);
+            for (AiChatResponse.Evidence item : response.evidence()) {
+                Span label = new Span(item.label() == null ? "" : item.label());
+                label.addClassName("metric-label");
+                Span value = new Span(formatEvidence(item));
+                value.addClassName("metric-value");
+                HorizontalLayout row = new HorizontalLayout(label, value);
+                row.setWidthFull();
+                row.setSpacing(true);
+                row.setPadding(false);
+                row.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
+                evidence.add(row);
+            }
+            content.add(evidence);
+        }
+
+        if (!response.actions().isEmpty()) {
+            HorizontalLayout actions = new HorizontalLayout();
+            actions.addClassName("dashboard-ai-answer-actions");
+            actions.setSpacing(true);
+            actions.setPadding(false);
+            for (AiChatResponse.Action action : response.actions()) {
+                if (!ALLOWED_ROUTES.contains(action.route())) {
+                    continue;
+                }
+                Button button = new Button(action.label(), event -> navigate(action.route()));
+                button.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY_INLINE);
+                actions.add(button);
+            }
+            if (actions.getComponentCount() > 0) {
+                content.add(actions);
+            }
+        }
+
+        if (!response.missingData().isEmpty()) {
+            Span missing = new Span(String.join(" ", response.missingData()));
+            missing.addClassName("dashboard-ai-error-detail");
+            content.add(missing);
+        }
+
+        appendMessage(content, "dashboard-ai-message--answer");
+    }
+
+    private Component answerBody(String text) {
+        String answer = text == null || text.isBlank() ? Messages.get("dashboard.ai.empty") : text;
         try {
-            showMessage(new MarkdownText(text), "dashboard-ai-message--answer");
+            return new MarkdownText(answer);
         } catch (LinkageError | RuntimeException error) {
             log.warn("Could not render the AI answer as markdown; showing plain text", error);
-            showMessage(new Span(text), "dashboard-ai-message--answer");
+            return new Span(answer);
         }
     }
 
-    private void showMessage(String text, String modifier) {
-        showMessage(new Span(text), modifier);
+    private static String formatEvidence(AiChatResponse.Evidence evidence) {
+        String value = evidence.value() == null ? "" : String.valueOf(evidence.value());
+        String unit = evidence.unit() == null ? "" : evidence.unit();
+        return (value + " " + unit).trim();
     }
 
-    private void showMessage(Component body, String modifier) {
-        answerArea.removeAll();
-        Div message = new Div();
-        message.addClassName(MESSAGE_CLASS);
-        message.addClassName(modifier);
-        body.addClassName("dashboard-ai-message-text");
-        message.add(body);
-        answerArea.add(message);
+    private void navigate(String route) {
+        getUI().ifPresent(ui -> ui.navigate(route));
     }
 
     private void showError(Throwable error) {
         log.warn("Could not get a dashboard AI answer", error);
+        clearStatus();
+        if (isConversationAccessError(error)) {
+            conversationId = null;
+        }
 
         Span title = new Span(Messages.get("dashboard.ai.errorTitle"));
         title.addClassName("dashboard-ai-error-title");
         Span detail = new Span(errorMessage(error));
         detail.addClassName("dashboard-ai-error-detail");
 
-        Button retry = new Button(Messages.get("dashboard.ai.retry"), event -> ask());
+        Button retry = new Button(Messages.get("dashboard.ai.retry"), event -> {
+            if (lastAsked != null) {
+                question.setValue(lastAsked);
+            }
+            ask();
+        });
         retry.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY_INLINE);
         retry.addClassName("dashboard-ai-retry");
 
-        Div message = new Div(title, detail, retry);
-        message.addClassName(MESSAGE_CLASS);
-        message.addClassName("dashboard-ai-message--error");
-
-        answerArea.removeAll();
-        answerArea.add(message);
+        setStatus(new Div(title, detail, retry), "dashboard-ai-message--error");
     }
 
     private static String errorMessage(Throwable error) {
-        Throwable cause = error instanceof CompletionException && error.getCause() != null
-                ? error.getCause() : error;
+        Throwable cause = rootCause(error);
         if (cause instanceof WebClientResponseException response) {
             int status = response.getStatusCode().value();
             if (status == 401 || status == 403) {
@@ -259,10 +546,18 @@ public class DashboardAiPanel extends VerticalLayout {
         return Messages.get("dashboard.ai.error");
     }
 
-    private static String answerText(DashboardAiAnswerDto response) {
-        if (response == null || response.answer() == null || response.answer().isBlank()) {
-            return Messages.get("dashboard.ai.empty");
+    private static boolean isConversationAccessError(Throwable error) {
+        Throwable cause = rootCause(error);
+        return cause instanceof WebClientResponseException response
+                && (response.getStatusCode().value() == 403
+                || response.getStatusCode().value() == 404);
+    }
+
+    private static Throwable rootCause(Throwable error) {
+        Throwable cause = error;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
         }
-        return response.answer();
+        return cause;
     }
 }

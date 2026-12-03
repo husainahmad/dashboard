@@ -55,7 +55,8 @@ public class ChainDialog extends Dialog {
 
         brandBox.setItems(brands);
         brandBox.setItemLabelGenerator(BrandDto::getName);
-        brandBox.setValue(defaultBrand);
+        brandBox.setValue(defaultBrand != null ? defaultBrand
+                : brands == null || brands.isEmpty() ? null : brands.getFirst());
         brandBox.setWidthFull();
 
         typeGroup.addClassName("org-choice-chips");
@@ -123,7 +124,9 @@ public class ChainDialog extends Dialog {
                 .filter(item -> brandId.equals(item.getId()))
                 .findFirst()
                 .orElse(null);
-        brandBox.setValue(brand != null ? brand : defaultBrand);
+        brandBox.setValue(brand != null ? brand
+                : defaultBrand != null ? defaultBrand
+                : brands.isEmpty() ? null : brands.getFirst());
 
         String mode = chain.getTaxServiceMode() == null ? "INHERIT" : chain.getTaxServiceMode();
         taxMode.setValue(mode);

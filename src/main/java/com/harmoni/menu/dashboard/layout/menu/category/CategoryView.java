@@ -4,7 +4,6 @@ import com.harmoni.menu.dashboard.dto.BrandDto;
 import com.harmoni.menu.dashboard.dto.CategoryDto;
 import com.harmoni.menu.dashboard.layout.ai.AiContextProvider;
 import com.harmoni.menu.dashboard.layout.ai.AiPageContext;
-import com.harmoni.menu.dashboard.layout.ai.AiTools;
 import com.harmoni.menu.dashboard.layout.component.PageHeader;
 import com.harmoni.menu.dashboard.layout.util.ActionPermissions;
 import com.harmoni.menu.dashboard.layout.util.Css;
@@ -27,7 +26,9 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -113,35 +114,27 @@ public class CategoryView extends VerticalLayout implements AiContextProvider {
 
     @Override
     public AiPageContext aiPageContext() {
-        StringBuilder summary = new StringBuilder();
+        Map<String, Object> filters = new LinkedHashMap<>();
         BrandDto brand = brandBox.getValue();
-        summary.append(Messages.get("ai.context.brand")).append(": ")
-                .append(brand == null || brand.getName() == null
-                        ? Messages.get("ai.context.none") : brand.getName()).append('\n');
-        summary.append(Messages.get("ai.context.categories")).append(": ")
-                .append(categories.size()).append('\n');
+        filters.put("brand", brand == null || brand.getName() == null || brand.getName().isBlank()
+                ? Messages.get("ai.context.none") : brand.getName());
         String search = listCard.getSearchTerm();
         if (search != null && !search.isBlank()) {
-            summary.append(Messages.get("ai.context.search")).append(": ").append(search).append('\n');
+            filters.put("search", search);
         }
-        if (selectedCategory == null) {
-            summary.append(Messages.get("ai.context.selected")).append(": ")
-                    .append(Messages.get("ai.context.none")).append('\n');
-        } else {
-            summary.append(Messages.get("ai.context.selected")).append(": ")
-                    .append(selectedCategory.getName() == null
-                            ? Messages.get("ai.context.none") : selectedCategory.getName()).append('\n');
-            if (selectedCategory.getDescription() != null && !selectedCategory.getDescription().isBlank()) {
-                summary.append(Messages.get("ai.context.description")).append(": ")
-                        .append(selectedCategory.getDescription()).append('\n');
-            }
-            String selectedBrand = brandName(selectedCategory);
-            summary.append(Messages.get("ai.context.brand")).append(": ")
-                    .append(selectedBrand == null || selectedBrand.isBlank()
-                            ? Messages.get("ai.context.none") : selectedBrand).append('\n');
-        }
-        return new AiPageContext(Messages.get("page.category.title"), summary.toString(),
-                AiTools.SEARCH_CATEGORIES);
+
+        Map<String, Object> metrics = new LinkedHashMap<>();
+        metrics.put("categories", categories.size());
+
+        AiPageContext.SelectedEntity selected = selectedCategory == null
+                ? null
+                : new AiPageContext.SelectedEntity("category",
+                        selectedCategory.getId() == null ? null : String.valueOf(selectedCategory.getId()),
+                        selectedCategory.getName());
+
+        return new AiPageContext("categories", Messages.get("page.category.title"), null,
+                filters, metrics, selected,
+                List.of(Messages.get("dashboard.ai.suggest.categories")));
     }
 
     @Override
@@ -167,7 +160,7 @@ public class CategoryView extends VerticalLayout implements AiContextProvider {
                     brandBox.setEnabled(scope == null ? brands.size() > 1
                             : scope.canSelectBrand(brands.size()));
                     addButton.setEnabled(canEdit && !brands.isEmpty());
-                    BrandDto selected = preferredBrand();
+                    BrandDto selected = preferredBrand(scope);
                     if (selected != null) {
                         brandBox.setValue(selected);
                         fetchCategories();
@@ -182,38 +175,17 @@ public class CategoryView extends VerticalLayout implements AiContextProvider {
     }
 
     /**
-     * Resolves the brand to preselect: the brand of the signed-in user's store.
-     * Matching by id is tried first, then by name, because the user payload and
-     * the brand list can come from different services. Only when neither matches
-     * does it fall back to the first brand.
+     * Resolves the brand to preselect: the signed-in user's brand when it is
+     * among the allowed brands, otherwise the first allowed brand.
      *
+     * @param scope the caller scope, may be {@code null}
      * @return the brand to select by default, or {@code null} when none loaded
      */
-    private BrandDto preferredBrand() {
+    private BrandDto preferredBrand(ScopeService.ScopeSnapshot scope) {
         if (brands.isEmpty()) {
             return null;
         }
-        Integer sessionBrandId = accessService.getBrandId();
-        if (sessionBrandId != null) {
-            BrandDto match = brands.stream()
-                    .filter(brand -> sessionBrandId.equals(brand.getId()))
-                    .findFirst()
-                    .orElse(null);
-            if (match != null) {
-                return match;
-            }
-        }
-        BrandDto loginBrand = accessService.getBrand();
-        if (loginBrand != null && loginBrand.getName() != null) {
-            BrandDto match = brands.stream()
-                    .filter(brand -> loginBrand.getName().equalsIgnoreCase(brand.getName()))
-                    .findFirst()
-                    .orElse(null);
-            if (match != null) {
-                return match;
-            }
-        }
-        return brands.getFirst();
+        return scope == null ? brands.getFirst() : scope.resolveBrand(brands, accessService.getBrandId());
     }
 
     private void fetchCategories() {

@@ -485,8 +485,11 @@ public class CustomizationListView extends AbstractListView implements Broadcast
                             .filter(brand -> Objects.equals(previous.getId(), brand.getId()))
                             .findFirst()
                             .orElse(defaultBrand()));
-            fetchTiersForBrand(brandDtoComboBox.getValue().getId());
-            fetchCustomizations();
+            BrandDto selected = brandDtoComboBox.getValue();
+            if (selected != null && selected.getId() != null && selected.getId() > 0) {
+                fetchTiersForBrand(selected.getId());
+                fetchCustomizations();
+            }
         });
     }
 
@@ -531,10 +534,7 @@ public class CustomizationListView extends AbstractListView implements Broadcast
         }
         ScopeService.ScopeSnapshot scope = scope();
         if (scope != null) {
-            BrandDto scoped = scope.defaultBrand(brandDtos);
-            if (scoped != null) {
-                return scoped;
-            }
+            return scope.resolveBrand(brandDtos, sessionBrandId());
         }
         Integer brandId = sessionBrandId();
         if (brandId != null) {
@@ -560,7 +560,8 @@ public class CustomizationListView extends AbstractListView implements Broadcast
                 || accessService.getUserDetail().getStoreDto().getChainDto() == null) {
             return null;
         }
-        return accessService.getUserDetail().getStoreDto().getChainDto().getBrandId();
+        Integer brandId = accessService.getUserDetail().getStoreDto().getChainDto().getBrandId();
+        return brandId != null && brandId > 0 ? brandId : null;
     }
 
     private void fetchCustomizations() {

@@ -16,6 +16,7 @@ import org.apache.commons.lang3.ObjectUtils;
 import io.netty.channel.ChannelOption;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
@@ -153,6 +154,56 @@ public abstract class AsyncRestClientBase implements Serializable {
                 .subscribe(result -> {
                     if (result != null) {
                         callback.operationFinished(result);
+                    }
+                }, error -> {
+                    log.error("Async request failed uri={}", uri, error);
+                    if (errorCallback != null) {
+                        errorCallback.operationFinished(error);
+                    }
+                });
+    }
+
+    /**
+     * Performs a POST whose response is a plain JSON body (not wrapped in
+     * {@link RestAPIResponse}), refreshing the token when needed. The body is
+     * decoded with the shared object mapper.
+     *
+     * @param uri            endpoint to call
+     * @param body           request body to serialize
+     * @param responseClass  expected response type
+     * @param callback       success callback
+     * @param errorCallback  optional error callback
+     * @param <T>            response type
+     */
+    protected <T> void makeAsyncRawPostRequest(String uri, Object body, Class<T> responseClass,
+                                               AsyncRestCallback<T> callback,
+                                               AsyncRestCallback<Throwable> errorCallback) {
+        TokenRefreshService.TokenRequest<String> request = accessToken ->
+                webClient.post()
+                        .uri(uri)
+                        .header(HttpHeaders.AUTHORIZATION, resolveToken(accessToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .bodyValue(body)
+                        .retrieve()
+                        .onStatus(HttpStatus.UNAUTHORIZED::equals,
+                                clientResponse -> clientResponse.createException()
+                                        .map(error -> new TokenRefreshRequiredException(
+                                                error.getResponseBodyAsString())))
+                        .bodyToMono(String.class);
+
+        tokenRefreshService.withTokenRefresh(request)
+                .subscribe(json -> {
+                    try {
+                        T data = json == null || json.isBlank()
+                                ? null : objectMapper.readValue(json, responseClass);
+                        if (callback != null) {
+                            callback.operationFinished(data);
+                        }
+                    } catch (Exception parseError) {
+                        log.error("Could not decode response uri={}", uri, parseError);
+                        if (errorCallback != null) {
+                            errorCallback.operationFinished(parseError);
+                        }
                     }
                 }, error -> {
                     log.error("Async request failed uri={}", uri, error);

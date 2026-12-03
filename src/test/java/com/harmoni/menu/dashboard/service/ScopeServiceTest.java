@@ -10,6 +10,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -48,6 +49,46 @@ class ScopeServiceTest {
         assertFalse(snapshot.isStoreScoped());
         assertEquals(List.of(1), snapshot.filterBrands(List.of(brand(1), brand(2)))
                 .stream().map(BrandDto::getId).toList());
+    }
+
+    @Test
+    void zeroBrandScopeFallsBackToTheSignedInBrandInsteadOfZero() {
+        loginStore(1, 10, 100);
+        when(authorization.getScopes()).thenReturn(List.of(scope("BRAND", 0)));
+
+        ScopeService.ScopeSnapshot snapshot = service.snapshot();
+
+        assertTrue(snapshot.isBrandScoped());
+        assertEquals(List.of(1), snapshot.filterBrands(List.of(brand(0), brand(1), brand(2)))
+                .stream().map(BrandDto::getId).toList());
+    }
+
+    @Test
+    void unresolvedBrandScopeStillOffersBrandsSoTheFirstCanBeSelected() {
+        when(authorization.getScopes()).thenReturn(List.of(scope("BRAND", 0)));
+        when(access.getStore()).thenReturn(null);
+        when(access.getBrandId()).thenReturn(null);
+        when(access.getChainId()).thenReturn(null);
+        when(access.getStoreId()).thenReturn(null);
+
+        ScopeService.ScopeSnapshot snapshot = service.snapshot();
+
+        assertTrue(snapshot.isBrandScoped());
+        assertEquals(List.of(1, 2), snapshot.filterBrands(List.of(brand(1), brand(2)))
+                .stream().map(BrandDto::getId).toList());
+        assertEquals(1, snapshot.resolveBrand(List.of(brand(1), brand(2)), null).getId());
+    }
+
+    @Test
+    void resolveBrandIgnoresZeroAndFallsBackToTheFirstAllowedBrand() {
+        loginStore(9, 10, 100);
+        when(authorization.getScopes()).thenReturn(List.of(scope("BRAND", 1)));
+
+        ScopeService.ScopeSnapshot snapshot = service.snapshot();
+
+        assertEquals(2, snapshot.resolveBrand(List.of(brand(1), brand(2)), 2).getId());
+        assertEquals(1, snapshot.resolveBrand(List.of(brand(1), brand(2)), 0).getId());
+        assertNull(snapshot.resolveBrand(List.of(), 1));
     }
 
     @Test

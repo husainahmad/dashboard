@@ -21,17 +21,20 @@ public class AsyncRestClientOrderService extends AsyncRestClientBase {
 
     public void getRecentOrdersAsync(AsyncRestCallback<OrderPageDto> callback,
                                      AsyncRestCallback<Throwable> errorCallback,
-                                     Integer limit, Integer beforeId) {
-        makeAsyncRequest(buildOrderPageUri(limit, beforeId),
+                                     Integer limit, Integer beforeId, String orderType) {
+        makeAsyncRequest(buildOrderPageUri(limit, beforeId, orderType),
                 new TypeReference<OrderPageDto>() {
                 }, callback, errorCallback);
     }
 
-    String buildOrderPageUri(Integer limit, Integer beforeId) {
+    String buildOrderPageUri(Integer limit, Integer beforeId, String orderType) {
         UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(orderProperties.getUrl().getPage());
         builder.queryParam("limit", limit == null || limit <= 0 ? DEFAULT_RECENT_ORDER_LIMIT : limit);
         if (beforeId != null) {
             builder.queryParam("beforeId", beforeId);
+        }
+        if (orderType != null && !orderType.isBlank()) {
+            builder.queryParam("orderType", orderType);
         }
         return builder.toUriString();
     }

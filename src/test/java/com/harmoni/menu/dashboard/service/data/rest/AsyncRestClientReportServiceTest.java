@@ -54,7 +54,7 @@ class AsyncRestClientReportServiceTest {
 
     @Test
     void buildReportUri_appendsIsoLocalDateTimeRange() {
-        String uri = client.buildReportUri(urls.getSettlement(), START, END, null, List.of());
+        String uri = client.buildReportUri(urls.getSettlement(), START, END, null, List.of(), null);
 
         assertTrue(uri.startsWith(BASE_URL + "/settlement"), uri);
         assertTrue(uri.contains("start=2026-08-17T00:00:00"), uri);
@@ -63,17 +63,31 @@ class AsyncRestClientReportServiceTest {
 
     @Test
     void buildReportUri_omitsLimitWhenNotCapped() {
-        assertFalse(client.buildReportUri(urls.getDaily(), START, END, null, List.of()).contains("limit="));
+        assertFalse(client.buildReportUri(urls.getDaily(), START, END, null, List.of(), null).contains("limit="));
     }
 
     @Test
     void buildReportUri_addsLimitWhenCapped() {
-        assertTrue(client.buildReportUri(urls.getTopProducts(), START, END, 25, List.of()).contains("limit=25"));
+        assertTrue(client.buildReportUri(urls.getTopProducts(), START, END, 25, List.of(), null).contains("limit=25"));
+    }
+
+    @Test
+    void buildReportUri_appendsOrderTypeWhenScoped() {
+        String uri = client.buildReportUri(urls.getSales(), START, END, null, List.of(), "DINE_IN");
+
+        assertTrue(uri.contains("orderType=DINE_IN"), uri);
+    }
+
+    @Test
+    void buildReportUri_omitsOrderTypeWhenNotScoped() {
+        String uri = client.buildReportUri(urls.getSales(), START, END, null, List.of(), null);
+
+        assertFalse(uri.contains("orderType="), uri);
     }
 
     @Test
     void buildReportUri_neverSendsAZoneOffset() {
-        String uri = client.buildReportUri(urls.getSales(), START, END, null, List.of());
+        String uri = client.buildReportUri(urls.getSales(), START, END, null, List.of(), null);
 
         assertFalse(uri.contains("%3A"), uri);
         assertFalse(uri.contains("Z&"), uri);

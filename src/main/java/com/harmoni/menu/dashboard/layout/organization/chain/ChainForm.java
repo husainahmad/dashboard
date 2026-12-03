@@ -95,6 +95,9 @@ public class ChainForm extends FormLayout {
                 restoreSelectedBrand(brands);
             }
         }
+        if (brandComboBox.getValue() == null && ObjectUtils.isNotEmpty(brands)) {
+            brandComboBox.setValue(brands.getFirst());
+        }
 
         addFooterButtons();
     }

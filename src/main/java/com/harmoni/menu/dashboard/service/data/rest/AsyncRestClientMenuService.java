@@ -65,6 +65,10 @@ public class AsyncRestClientMenuService extends AsyncRestClientBase {
 
     public void getAllCategoryAsync(AsyncRestCallback<List<CategoryDto>> callback,
                                     AsyncRestCallback<Throwable> errorCallback, Integer brandId) {
+        if (brandId == null || brandId <= 0) {
+            reportMissingBrand(errorCallback, "list categories");
+            return;
+        }
         String url = URL_FORMAT.formatted(menuProperties.getUrl().getCategories().getBrand(), brandId);
         makeAsyncRequest(url, new TypeReference<>() {
         }, callback, errorCallback);
@@ -82,6 +86,10 @@ public class AsyncRestClientMenuService extends AsyncRestClientBase {
     public void getAllCategoryByBrandPageAsync(AsyncRestCallback<Map<String, Object>> callback,
                                                AsyncRestCallback<Throwable> errorCallback,
                                                Integer brandId, int page, int size) {
+        if (brandId == null || brandId <= 0) {
+            reportMissingBrand(errorCallback, "list categories");
+            return;
+        }
         String url = String.format(menuProperties.getUrl().getCategories().getBrandPage(),
                 brandId, page, size);
         makeAsyncRequest(url, new TypeReference<>() {
@@ -97,6 +105,10 @@ public class AsyncRestClientMenuService extends AsyncRestClientBase {
     public void getAllProductCategoryBrandAsync(AsyncRestCallback<Map<String, Object>> callback,
                                                 AsyncRestCallback<Throwable> errorCallback,
                                                 Integer categoryId, Integer brandId, int page, int size, String search) {
+        if (brandId == null || brandId <= 0) {
+            reportMissingBrand(errorCallback, "list products");
+            return;
+        }
         String url = String.format(menuProperties.getUrl().getProducts().getCategoryQuery(),
                 categoryId, brandId, page, size, search);
         makeAsyncRequest(url, new TypeReference<>() {
@@ -141,9 +153,22 @@ public class AsyncRestClientMenuService extends AsyncRestClientBase {
     public void getAllCustomizationAsync(AsyncRestCallback<Map<String, Object>> callback,
                                          AsyncRestCallback<Throwable> errorCallback,
                                          Integer brandId, int page, int size, String search) {
-        String url = String.format(menuProperties.getUrl().getCustomizationQuery(), brandId, page, size, search);
+        makeAsyncRequest(buildCustomizationUri(brandId, page, size, search),
+                new TypeReference<>() {}, callback, errorCallback);
+    }
 
-        makeAsyncRequest(url, new TypeReference<>() {}, callback, errorCallback);
+    String buildCustomizationUri(Integer brandId, int page, int size, String search) {
+        UriComponentsBuilder builder = UriComponentsBuilder
+                .fromUriString(menuProperties.getUrl().getCustomization())
+                .queryParam("page", page)
+                .queryParam("size", size);
+        if (brandId != null) {
+            builder.queryParam("brandId", brandId);
+        }
+        if (search != null && !search.isBlank()) {
+            builder.queryParam("search", search);
+        }
+        return builder.build().encode().toUriString();
     }
 
     /**
@@ -161,5 +186,12 @@ public class AsyncRestClientMenuService extends AsyncRestClientBase {
 
         makeAsyncRequest(uri.toString(), new TypeReference<>() {
         }, callback);
+    }
+
+    private void reportMissingBrand(AsyncRestCallback<Throwable> errorCallback, String action) {
+        if (errorCallback != null) {
+            errorCallback.operationFinished(
+                    new IllegalArgumentException("brandId is required to " + action));
+        }
     }
 }

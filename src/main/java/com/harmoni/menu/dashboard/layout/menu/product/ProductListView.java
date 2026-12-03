@@ -11,7 +11,6 @@ import com.harmoni.menu.dashboard.event.product.ProductDeleteEventListener;
 import com.harmoni.menu.dashboard.layout.AbstractListView;
 import com.harmoni.menu.dashboard.layout.ai.AiContextProvider;
 import com.harmoni.menu.dashboard.layout.ai.AiPageContext;
-import com.harmoni.menu.dashboard.layout.ai.AiTools;
 import com.harmoni.menu.dashboard.layout.enums.ProductItemType;
 import com.harmoni.menu.dashboard.layout.util.GridSkeleton;
 import com.harmoni.menu.dashboard.layout.util.UiUtil;
@@ -43,6 +42,7 @@ import org.apache.commons.lang3.ObjectUtils;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -435,31 +435,39 @@ public class ProductListView extends AbstractListView implements BroadcastMessag
 
     @Override
     public AiPageContext aiPageContext() {
-        StringBuilder summary = new StringBuilder();
-        BrandDto brand = brandDtoComboBox.getValue();
-        CategoryDto category = categoryDtoComboBox.getValue();
-        TierDto tier = tierDtoComboBox.getValue();
-        summary.append(Messages.get("ai.context.brand")).append(": ")
-                .append(brand == null || brand.getName() == null
-                        ? Messages.get("ai.context.none") : brand.getName()).append('\n');
-        summary.append(Messages.get("ai.context.category")).append(": ")
-                .append(category == null || category.getName() == null
-                        ? Messages.get("ai.context.none") : category.getName()).append('\n');
-        summary.append(Messages.get("ai.context.tier")).append(": ")
-                .append(tier == null || tier.getName() == null
-                        ? Messages.get("ai.context.none") : tier.getName()).append('\n');
+        Map<String, Object> filters = new LinkedHashMap<>();
+        filters.put("brand", valueOrNone(nameOf(brandDtoComboBox.getValue())));
+        filters.put("category", valueOrNone(nameOf(categoryDtoComboBox.getValue())));
+        filters.put("tier", valueOrNone(nameOf(tierDtoComboBox.getValue())));
         if (filterText.getValue() != null && !filterText.getValue().isBlank()) {
-            summary.append(Messages.get("ai.context.search")).append(": ")
-                    .append(filterText.getValue()).append('\n');
+            filters.put("search", filterText.getValue());
         }
-        summary.append(Messages.get("ai.context.productsOnPage")).append(": ")
-                .append(productDtoGrid.getTreeData().getRootItems().size()).append('\n');
-        summary.append(Messages.get("ai.context.currentPage")).append(": ")
-                .append(currentPage).append('\n');
-        summary.append(Messages.get("ai.context.totalPages")).append(": ")
-                .append(totalPages).append('\n');
-        return new AiPageContext(Messages.get("page.product.title"), summary.toString(),
-                AiTools.SEARCH_PRODUCTS);
+
+        Map<String, Object> metrics = new LinkedHashMap<>();
+        metrics.put("productsOnPage", productDtoGrid.getTreeData().getRootItems().size());
+        metrics.put("currentPage", currentPage);
+        metrics.put("totalPages", totalPages);
+
+        return new AiPageContext("products", Messages.get("page.product.title"), null,
+                filters, metrics, null,
+                List.of(Messages.get("dashboard.ai.suggest.products")));
+    }
+
+    private static String nameOf(Object value) {
+        if (value instanceof com.harmoni.menu.dashboard.dto.BrandDto brand) {
+            return brand.getName();
+        }
+        if (value instanceof com.harmoni.menu.dashboard.dto.CategoryDto category) {
+            return category.getName();
+        }
+        if (value instanceof com.harmoni.menu.dashboard.dto.TierDto tier) {
+            return tier.getName();
+        }
+        return null;
+    }
+
+    private static String valueOrNone(String value) {
+        return value == null || value.isBlank() ? Messages.get("ai.context.none") : value;
     }
 
     @Override
@@ -544,10 +552,24 @@ public class ProductListView extends AbstractListView implements BroadcastMessag
      * @param brandId the ID of the selected brand
      */
     private void fetchCategories(Integer brandId) {
+        if (brandId == null || brandId <= 0) {
+            resetCategories();
+            return;
+        }
         restClientMenuService.getAllCategoryByBrand(brandId)
             .subscribe(this::acceptCategories, error -> UiUtil.safeAccess(ui, () ->
                     UiUtil.errorWithRetry(Messages.get(Messages.Keys.NOTIFICATION_CATEGORY_LOAD_FAILED),
                             () -> fetchCategories(brandId))));
+    }
+
+    private void resetCategories() {
+        categoryDtos = new ArrayList<>();
+        categoryDtos.add(getTempCategoryDto());
+        categoryDtoComboBox.setItems(categoryDtos);
+        categoryDtoComboBox.setValue(categoryDtos.getFirst());
+        productDtoGrid.setTreeData(new TreeData<>());
+        totalPages = 0;
+        updatePagination();
     }
 
     /**
@@ -556,6 +578,10 @@ public class ProductListView extends AbstractListView implements BroadcastMessag
      * @param brandId the ID of the selected brand
      */
     private void fetchTier(Integer brandId) {
+        if (brandId == null || brandId <= 0) {
+            resetTiers();
+            return;
+        }
         restClientMenuService.getAllTierByBrand(brandId, TierTypeDto.PRICE.toString())
             .subscribe(restAPIResponse -> {
                 if (!ObjectUtils.isEmpty(restAPIResponse.getData())) {
@@ -584,6 +610,14 @@ public class ProductListView extends AbstractListView implements BroadcastMessag
                             () -> fetchTier(brandId))));
     }
 
+    private void resetTiers() {
+        tierDtos = new ArrayList<>();
+        tierDtos.add(getTempTierDtp());
+        tierDtoComboBox.setItems(tierDtos);
+        tierDtoComboBox.setValue(tierDtos.getFirst());
+        refreshGridColumns();
+    }
+
     /**
      * Fetches products for the filters currently shown in the toolbar.
      */
@@ -592,7 +626,11 @@ public class ProductListView extends AbstractListView implements BroadcastMessag
     }
 
     private Integer selectedBrandId() {
-        return brandDtoComboBox.getValue() == null ? null : brandDtoComboBox.getValue().getId();
+        BrandDto selected = brandDtoComboBox.getValue();
+        if (selected == null || selected.getId() == null || selected.getId() <= 0) {
+            return null;
+        }
+        return selected.getId();
     }
 
     /**
@@ -604,6 +642,12 @@ public class ProductListView extends AbstractListView implements BroadcastMessag
      * @param searchProduct the search text for filtering products by name
      */
     private void fetchProducts(Integer categoryId, Integer brandId, String searchProduct) {
+        if (brandId == null || brandId <= 0) {
+            productDtoGrid.setTreeData(new TreeData<>());
+            totalPages = 0;
+            updatePagination();
+            return;
+        }
         gridSkeleton.show();
         asyncRestClientMenuService.getAllProductCategoryBrandAsync(result -> UiUtil.safeAccess(ui, () -> {
             gridSkeleton.hide();
@@ -731,7 +775,7 @@ public class ProductListView extends AbstractListView implements BroadcastMessag
                         return;
                     }
                     BrandDto defaultBrand = scope == null
-                            ? brandDtos.getFirst() : scope.defaultBrand(brandDtos);
+                            ? brandDtos.getFirst() : scope.resolveBrand(brandDtos, null);
                     ProductFilters saved = savedFilters();
                     if (saved != null && saved.brandId() != null) {
                         defaultBrand = brandDtos.stream()

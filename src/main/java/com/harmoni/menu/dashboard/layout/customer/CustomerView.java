@@ -5,7 +5,6 @@ import com.harmoni.menu.dashboard.dto.CustomerDto;
 import com.harmoni.menu.dashboard.dto.CustomerPageDto;
 import com.harmoni.menu.dashboard.layout.ai.AiContextProvider;
 import com.harmoni.menu.dashboard.layout.ai.AiPageContext;
-import com.harmoni.menu.dashboard.layout.ai.AiTools;
 import com.harmoni.menu.dashboard.layout.component.PageHeader;
 import com.harmoni.menu.dashboard.layout.util.Css;
 import com.harmoni.menu.dashboard.layout.util.UiUtil;
@@ -26,7 +25,9 @@ import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.value.ValueChangeMode;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -123,26 +124,26 @@ public class CustomerView extends VerticalLayout implements AiContextProvider {
 
     @Override
     public AiPageContext aiPageContext() {
-        StringBuilder summary = new StringBuilder();
+        Map<String, Object> filters = new LinkedHashMap<>();
         BrandDto brand = brandBox.getValue();
-        summary.append(Messages.get("ai.context.brand")).append(": ")
-                .append(brand == null || brand.getName() == null
-                        ? Messages.get("ai.context.none") : brand.getName()).append('\n');
-        summary.append(Messages.get("ai.context.totalCustomers")).append(": ")
-                .append(totalCustomers).append('\n');
-        summary.append(Messages.get("ai.context.currentPage")).append(": ")
-                .append(currentPage).append('\n');
+        filters.put("brand", brand == null || brand.getName() == null || brand.getName().isBlank()
+                ? Messages.get("ai.context.none") : brand.getName());
         if (search.getValue() != null && !search.getValue().isBlank()) {
-            summary.append(Messages.get("ai.context.search")).append(": ")
-                    .append(search.getValue()).append('\n');
+            filters.put("search", search.getValue());
         }
-        summary.append(Messages.get("ai.context.selected")).append(": ")
-                .append(selectedCustomer == null || selectedCustomer.getId() == null
-                        ? Messages.get("ai.context.none")
-                        : Messages.get("ai.context.customerId", selectedCustomer.getId()))
-                .append('\n');
-        return new AiPageContext(Messages.get("page.customer.title"), summary.toString(),
-                AiTools.SEARCH_CUSTOMERS);
+
+        Map<String, Object> metrics = new LinkedHashMap<>();
+        metrics.put("totalCustomers", totalCustomers);
+        metrics.put("currentPage", currentPage);
+
+        AiPageContext.SelectedEntity selected = selectedCustomer == null
+                || selectedCustomer.getId() == null ? null
+                : new AiPageContext.SelectedEntity("customer",
+                        String.valueOf(selectedCustomer.getId()), null);
+
+        return new AiPageContext("customers", Messages.get("page.customer.title"), null,
+                filters, metrics, selected,
+                List.of(Messages.get("dashboard.ai.suggest.customers")));
     }
 
     @Override
@@ -173,7 +174,7 @@ public class CustomerView extends VerticalLayout implements AiContextProvider {
                     brandBox.setEnabled(scope == null ? allowed.size() > 1
                             : scope.canSelectBrand(allowed.size()));
                     brandsLoaded = true;
-                    brandBox.setValue(scope == null ? allowed.getFirst() : scope.defaultBrand(allowed));
+                    brandBox.setValue(scope == null ? allowed.getFirst() : scope.resolveBrand(allowed, null));
                     fetchCustomers();
                 }),
                 error -> UiUtil.safeAccess(getUI().orElse(null),
@@ -183,7 +184,8 @@ public class CustomerView extends VerticalLayout implements AiContextProvider {
 
     private void fetchCustomers() {
         listCard.setLoading(true);
-        Integer brandId = brandBox.getValue() == null ? null : brandBox.getValue().getId();
+        Integer brandId = brandBox.getValue() == null || brandBox.getValue().getId() == null
+                || brandBox.getValue().getId() <= 0 ? null : brandBox.getValue().getId();
         asyncRestClientCustomerService.searchCustomersAsync(
                 result -> UiUtil.safeAccess(getUI().orElse(null), () -> {
                     listCard.setLoading(false);

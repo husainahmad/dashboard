@@ -3,6 +3,7 @@ package com.harmoni.menu.dashboard.layout.report;
 import com.harmoni.menu.dashboard.layout.MainLayout;
 import com.harmoni.menu.dashboard.layout.ai.AiContextProvider;
 import com.harmoni.menu.dashboard.layout.ai.AiPageContext;
+import com.harmoni.menu.dashboard.layout.component.DashboardAiPanel;
 import com.harmoni.menu.dashboard.layout.component.PageHeader;
 import com.harmoni.menu.dashboard.layout.security.RequiresPermission;
 import com.harmoni.menu.dashboard.layout.util.Css;
@@ -13,6 +14,9 @@ import com.harmoni.menu.dashboard.service.data.rest.AsyncRestClientOrganizationS
 import com.harmoni.menu.dashboard.service.data.rest.AsyncRestClientReportService;
 import com.harmoni.menu.dashboard.util.Messages;
 import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.tabs.Tab;
 import com.vaadin.flow.component.tabs.TabSheet;
@@ -77,7 +81,14 @@ public class ReportLayout extends VerticalLayout implements AiContextProvider {
 
         ReportFilterBar filterBar = new ReportFilterBar(this::applyFilter);
 
-        add(PageHeader.of("page.report.title", "page.report.description"), filterBar, tabSheet);
+        Button explain = new Button(Messages.get("dashboard.ai.explain"),
+                VaadinIcon.SPARK_LINE.create(),
+                event -> DashboardAiPanel.requestExplain(this,
+                        Messages.get("dashboard.ai.explainQuestion")));
+        explain.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+
+        add(PageHeader.of("page.report.title", "page.report.description", explain),
+                filterBar, tabSheet);
         setFlexGrow(1, tabSheet);
 
         loadOrganization(filterBar);

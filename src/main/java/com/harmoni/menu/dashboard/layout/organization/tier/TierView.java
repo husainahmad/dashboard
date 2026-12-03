@@ -135,7 +135,7 @@ public class TierView extends VerticalLayout {
                     brandBox.setEnabled(scope == null ? brands.size() > 1
                             : scope.canSelectBrand(brands.size()));
                     if (!brands.isEmpty()) {
-                        brandBox.setValue(scope == null ? brands.getFirst() : scope.defaultBrand(brands));
+                        brandBox.setValue(scope == null ? brands.getFirst() : scope.resolveBrand(brands, null));
                         loadTiers();
                     }
                 }), error -> UiUtil.safeAccess(getUI().orElse(null),

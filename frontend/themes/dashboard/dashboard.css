@@ -8,6 +8,9 @@
 
 .dashboard-view {
 
+    position:
+        relative;
+
     background:
         var(--app-bg);
 
@@ -19,6 +22,26 @@
 
     gap:
         var(--lumo-space-m);
+}
+
+/* Overlay the progress bar so it never pushes the header down while loading. */
+
+.dashboard-view .dashboard-loading-bar {
+
+    position:
+        absolute;
+
+    top:
+        0;
+
+    left:
+        0;
+
+    right:
+        0;
+
+    z-index:
+        2;
 }
 
 
@@ -133,17 +156,35 @@ vaadin-app-layout:not([ai-drawer-open]) .dashboard-ai-shell > .dashboard-ai-pane
 
 .dashboard-ai-panel-title {
 
+    min-width:
+        0;
+
     margin:
         0;
+
+    overflow:
+        hidden;
 
     color:
         var(--app-text);
 
     font-size:
         var(--lumo-font-size-l);
+
+    text-overflow:
+        ellipsis;
+
+    white-space:
+        nowrap;
 }
 
 .dashboard-ai-context {
+
+    flex:
+        0 1 auto;
+
+    min-width:
+        0;
 
     max-width:
         10rem;
@@ -198,6 +239,48 @@ vaadin-app-layout:not([ai-drawer-open]) .dashboard-ai-shell > .dashboard-ai-pane
 
     color:
         var(--app-text);
+}
+
+.dashboard-ai-suggestions {
+
+    display:
+        flex;
+
+    flex-wrap:
+        wrap;
+
+    gap:
+        var(--lumo-space-xs);
+
+    flex:
+        0 0 auto;
+}
+
+.dashboard-ai-suggestions[hidden] {
+    display: none;
+}
+
+.dashboard-ai-suggestion {
+    margin: 0;
+}
+
+.dashboard-ai-status {
+    flex: 0 0 auto;
+}
+
+.dashboard-ai-answer-actions {
+    flex-wrap: wrap;
+}
+
+.dashboard-ai-message--user {
+    background:
+        var(--lumo-primary-color-10pct);
+
+    border-color:
+        var(--lumo-primary-color-50pct);
+
+    align-self:
+        flex-end;
 }
 
 @media (max-width: 900px) {

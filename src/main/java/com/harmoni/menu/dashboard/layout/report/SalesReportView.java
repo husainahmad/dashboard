@@ -2,6 +2,7 @@ package com.harmoni.menu.dashboard.layout.report;
 
 import com.harmoni.menu.dashboard.dto.report.ProductSalesReportDto;
 import com.harmoni.menu.dashboard.layout.util.GridSkeleton;
+import com.harmoni.menu.dashboard.layout.util.InsightValues;
 import com.harmoni.menu.dashboard.layout.util.UiUtil;
 import com.harmoni.menu.dashboard.service.data.rest.AsyncRestClientReportService;
 import com.harmoni.menu.dashboard.util.Messages;
@@ -9,7 +10,12 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.grid.ColumnTextAlign;
 import com.vaadin.flow.component.grid.Grid;
 
+import java.math.BigDecimal;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 
 /**
  * Per-product sales for a date range, grouped by category in the table so a
@@ -98,19 +104,69 @@ public class SalesReportView extends AbstractReportView {
             latestRows = result == null ? List.of() : result;
             grid.setItems(latestRows);
         }), error -> UiUtil.safeAccess(ui, () -> onReportFailed(error)),
-                range.startDateTime(), range.endDateTime(), storeIds);
+                range.startDateTime(), range.endDateTime(), storeIds, null);
     }
 
     @Override
-    protected String reportContext() {
+    protected Map<String, Object> reportMetrics() {
         if (latestRows.isEmpty()) {
-            return Messages.get("ai.context.noReportData") + "\n";
+            return Map.of();
         }
-        return latestRows.stream().limit(5)
-                .map(row -> row.getProductName() + " (" + row.getCategoryName() + "): "
-                        + (row.getQuantity() == null ? 0 : row.getQuantity()) + " / "
-                        + TopProductReportView.money(row.getNetSales()))
-                .reduce((left, right) -> left + "\n" + right)
-                .orElse(Messages.get("ai.context.noReportData")) + "\n";
+        Map<String, Object> metrics = new LinkedHashMap<>();
+        metrics.put("totalUnits", totalUnits());
+        metrics.put("totalGrossSales", InsightValues.money(sum(ProductSalesReportDto::getGrossSales)));
+        metrics.put("totalDiscounts", InsightValues.money(sum(ProductSalesReportDto::getDiscount)));
+        metrics.put("totalNetSales", InsightValues.money(sum(ProductSalesReportDto::getNetSales)));
+        return metrics;
     }
+
+    @Override
+    protected Map<String, Object> reportInsights() {
+        if (latestRows.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Object> insights = new LinkedHashMap<>();
+        ProductSalesReportDto top = latestRows.stream()
+                .max(Comparator.comparing((ProductSalesReportDto row) -> safe(row.getNetSales())))
+                .orElse(null);
+        if (top != null) {
+            insights.put("topProductByNetSales", top.getProductName() + " ("
+                    + InsightValues.money(top.getNetSales()) + ")");
+            String share = InsightValues.percent(safe(top.getNetSales()),
+                    sum(ProductSalesReportDto::getNetSales));
+            if (share != null) {
+                insights.put("topProductShareOfNetSales", share);
+            }
+        }
+        categoryNetSales().entrySet().stream()
+                .max(Map.Entry.comparingByValue())
+                .ifPresent(category -> insights.put("topCategoryByNetSales", category.getKey()
+                        + " (" + InsightValues.money(category.getValue()) + ")"));
+        return insights;
+    }
+
+    private int totalUnits() {
+        return latestRows.stream().mapToInt(row -> row.getQuantity() == null ? 0 : row.getQuantity()).sum();
+    }
+
+    private BigDecimal sum(Function<ProductSalesReportDto, BigDecimal> getter) {
+        return latestRows.stream()
+                .map(getter)
+                .map(SalesReportView::safe)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private Map<String, BigDecimal> categoryNetSales() {
+        Map<String, BigDecimal> totals = new LinkedHashMap<>();
+        for (ProductSalesReportDto row : latestRows) {
+            String category = row.getCategoryName() == null ? "-" : row.getCategoryName();
+            totals.merge(category, safe(row.getNetSales()), BigDecimal::add);
+        }
+        return totals;
+    }
+
+    private static BigDecimal safe(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
 }

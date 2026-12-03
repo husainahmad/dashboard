@@ -1,5 +1,8 @@
 package com.harmoni.menu.dashboard.event.user;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.harmoni.menu.dashboard.dto.AssignmentDto;
 import com.harmoni.menu.dashboard.dto.AuthoritiesDto;
 import com.harmoni.menu.dashboard.dto.JwtDto;
 import com.harmoni.menu.dashboard.dto.LoginDto;
@@ -22,7 +25,14 @@ import org.apache.commons.lang3.ObjectUtils;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Handles the sign-in click: authenticates against the auth service, then
@@ -36,6 +46,8 @@ public class LoginEventListener implements ComponentEventListener<ClickEvent<But
 
     /** Cap on the best-effort profile lookups so a slow service cannot block sign-in. */
     private static final Duration PROFILE_TIMEOUT = Duration.ofSeconds(3);
+
+    private static final ObjectMapper objectMapper = new ObjectMapper();
 
     private final RestClientLoginService restClientLoginService;
     private final RestClientRbacService restClientRbacService;
@@ -116,14 +128,117 @@ public class LoginEventListener implements ComponentEventListener<ClickEvent<But
     private void onSuccess(LoginResult result) {
         VaadinSessionUtil.setAttribute(VaadinSessionUtil.JWT_TOKEN, result.jwt().getAccessToken());
         VaadinSessionUtil.setAttribute(VaadinSessionUtil.REFRESH_TOKEN, result.jwt().getRefreshToken());
-        if (result.authorities() != null) {
-            authorizationService.store(result.authorities());
+        AuthoritiesDto authorities = result.authorities();
+        if (authorities == null || authorities.getPermissions().isEmpty()) {
+            // The authorities endpoint can fail independently of sign-in; the token
+            // already carries the same roles/permissions/scopes, so keep the session
+            // usable instead of denying every page.
+            AuthoritiesDto fromToken = authoritiesFromToken(result.jwt().getAccessToken());
+            if (fromToken != null) {
+                authorities = fromToken;
+                log.warn("Authorities lookup failed for {}; using token claims", fromToken.getUsername());
+            }
+        }
+        if (authorities != null) {
+            authorizationService.store(authorities);
         }
         if (result.user() != null) {
             VaadinSessionUtil.setAttribute(VaadinSessionUtil.USER_DETAIL, result.user());
         }
         loginView.setBusy(false);
         loginView.getUI().ifPresent(ui -> ui.navigate(DashboardView.class));
+    }
+
+    private AuthoritiesDto authoritiesFromToken(String token) {
+        if (ObjectUtils.isEmpty(token)) {
+            return null;
+        }
+        try {
+            String[] parts = token.split("\\.");
+            if (parts.length < 2) {
+                return null;
+            }
+            byte[] payload = Base64.getUrlDecoder().decode(parts[1]);
+            Map<String, Object> claims = objectMapper.readValue(payload, new TypeReference<>() {
+            });
+
+            Set<String> roles = new LinkedHashSet<>();
+            Set<String> roleCodes = new LinkedHashSet<>();
+            if (claims.get("roles") instanceof Collection<?> rawRoles) {
+                for (Object item : rawRoles) {
+                    if (item instanceof Map<?, ?> role) {
+                        addIfText(roles, role.get("name"));
+                        addIfText(roleCodes, role.get("code"));
+                    }
+                }
+            }
+
+            List<AssignmentDto> scopes = new ArrayList<>();
+            if (claims.get("scopes") instanceof Collection<?> rawScopes) {
+                for (Object item : rawScopes) {
+                    if (item instanceof Map<?, ?> scope) {
+                        scopes.add(AssignmentDto.builder()
+                                .id(toLong(scope.get("id")))
+                                .roleId(toLong(scope.get("roleId")))
+                                .roleName(text(scope.get("roleName")))
+                                .scopeType(text(scope.get("scopeType")))
+                                .scopeId(toLong(scope.get("scopeId")))
+                                .build());
+                    }
+                }
+            }
+
+            return AuthoritiesDto.builder()
+                    .userId(toInteger(claims.get("userId")))
+                    .username(text(claims.get("sub")))
+                    .roles(roles)
+                    .roleCodes(roleCodes)
+                    .permissions(textSet(claims.get("permissions")))
+                    .scopes(scopes)
+                    .build();
+        } catch (Exception exception) {
+            log.warn("Could not derive authorities from the access token", exception);
+            return null;
+        }
+    }
+
+    private static Set<String> textSet(Object value) {
+        Set<String> result = new LinkedHashSet<>();
+        if (value instanceof Collection<?> collection) {
+            for (Object item : collection) {
+                if (item != null) {
+                    result.add(String.valueOf(item));
+                }
+            }
+        }
+        return result;
+    }
+
+    private static void addIfText(Set<String> target, Object value) {
+        String text = text(value);
+        if (text != null && !text.isBlank()) {
+            target.add(text);
+        }
+    }
+
+    private static String text(Object value) {
+        return value == null ? null : String.valueOf(value);
+    }
+
+    private static Long toLong(Object value) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        try {
+            return value == null ? null : Long.valueOf(String.valueOf(value));
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
+    private static Integer toInteger(Object value) {
+        Long number = toLong(value);
+        return number == null ? null : number.intValue();
     }
 
     private void onFailure(Throwable error) {

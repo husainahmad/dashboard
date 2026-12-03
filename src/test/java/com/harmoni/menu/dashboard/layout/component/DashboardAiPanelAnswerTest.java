@@ -1,10 +1,14 @@
 package com.harmoni.menu.dashboard.layout.component;
 
+import com.harmoni.menu.dashboard.dto.ai.AiChatResponse;
 import com.harmoni.menu.dashboard.layout.ai.AiPageContext;
-import com.harmoni.menu.dashboard.service.data.rest.GrowthRestClientService;
+import com.harmoni.menu.dashboard.service.data.rest.AsyncRestClientGrowthService;
 import com.vaadin.flow.component.Component;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -13,10 +17,13 @@ class DashboardAiPanelAnswerTest {
 
     @Test
     void answerIsRenderedAsMarkdown() {
-        DashboardAiPanel panel = new DashboardAiPanel(mock(GrowthRestClientService.class),
-                () -> new AiPageContext("Dashboard", "summary", "tool"));
+        DashboardAiPanel panel = new DashboardAiPanel(mock(AsyncRestClientGrowthService.class),
+                () -> new AiPageContext("dashboard", "Dashboard", null,
+                        Map.of(), Map.of(), null, List.of()));
 
-        ReflectionTestUtils.invokeMethod(panel, "showAnswer", "**Total**\n- one\n- two");
+        ReflectionTestUtils.invokeMethod(panel, "showAnswer", new AiChatResponse(
+                "conv-1", "**Total**\n- one\n- two",
+                List.of(), List.of(), List.of(), List.of(), List.of()));
 
         Component body = findBody(panel);
         assertThat(body).isInstanceOf(MarkdownText.class);
@@ -26,7 +33,7 @@ class DashboardAiPanelAnswerTest {
 
     @Test
     void hintsRemainPlainText() {
-        DashboardAiPanel panel = new DashboardAiPanel(mock(GrowthRestClientService.class), () -> null);
+        DashboardAiPanel panel = new DashboardAiPanel(mock(AsyncRestClientGrowthService.class), () -> null);
 
         Component body = findBody(panel);
 

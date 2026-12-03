@@ -761,6 +761,7 @@ public class CustomizationForm extends VerticalLayout {
     public CustomizationDto getValue() {
         CustomizationDto dto = CustomizationDto.builder().build();
         customizationBinder.writeBeanIfValid(dto);
+        dto.setBrandId(brandId);
         return dto;
     }
 

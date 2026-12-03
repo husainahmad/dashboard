@@ -88,6 +88,9 @@ public class RestClientMenuService extends RestClientService implements Serializ
      * @return a {@link Mono} with the server response
      */
     public Mono<RestAPIResponse> getAllCategoryByBrand(Integer brandId) {
+        if (brandId == null || brandId <= 0) {
+            return Mono.error(new IllegalArgumentException("brandId is required to list categories"));
+        }
         return get(URL_FORMAT.formatted(urlMenuProperties.getUrl().getCategories().getBrand(), brandId));
     }
 

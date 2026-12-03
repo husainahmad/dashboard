@@ -11,12 +11,13 @@ import com.harmoni.menu.dashboard.dto.report.SettlementReportDto;
 import com.harmoni.menu.dashboard.dto.report.TopProductReportDto;
 import com.harmoni.menu.dashboard.layout.ai.AiContextProvider;
 import com.harmoni.menu.dashboard.layout.ai.AiPageContext;
-import com.harmoni.menu.dashboard.layout.ai.AiTools;
+import com.harmoni.menu.dashboard.layout.component.DashboardAiPanel;
 import com.harmoni.menu.dashboard.layout.component.KpiCard;
 import com.harmoni.menu.dashboard.layout.component.OrderTypeFilter;
 import com.harmoni.menu.dashboard.layout.enums.PromotionStatus;
 import com.harmoni.menu.dashboard.layout.security.RequiresPermission;
 import com.harmoni.menu.dashboard.layout.util.DashboardAttentionRules;
+import com.harmoni.menu.dashboard.layout.util.DashboardInsightRules;
 import com.harmoni.menu.dashboard.layout.util.LoadingBar;
 import com.harmoni.menu.dashboard.layout.util.Permissions;
 import com.harmoni.menu.dashboard.layout.util.UiUtil;
@@ -29,9 +30,12 @@ import com.harmoni.menu.dashboard.util.VaadinSessionUtil;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -84,7 +88,7 @@ public class DashboardView extends VerticalLayout implements AiContextProvider {
     private final AsyncRestClientPromotionService promotionService;
 
     private final LoadingBar loadingBar = new LoadingBar();
-    private final AtomicInteger pending = new AtomicInteger();
+    private final AtomicInteger loadToken = new AtomicInteger();
 
     private final KpiCard salesCard = new KpiCard(Messages.get("dashboard.kpi.sales"));
     private final KpiCard transactionsCard = new KpiCard(Messages.get("dashboard.kpi.transactions"));
@@ -109,6 +113,8 @@ public class DashboardView extends VerticalLayout implements AiContextProvider {
     private List<PromotionDto> latestPromotions = List.of();
     private List<DashboardAttentionRules.Signal> latestAttention = List.of();
 
+    private OrderTypeFilter.Scope orderScope = OrderTypeFilter.Scope.ALL;
+
     private UI ui;
     private boolean rendered;
     private volatile boolean loadErrored;
@@ -127,6 +133,7 @@ public class DashboardView extends VerticalLayout implements AiContextProvider {
         setPadding(false);
         setSpacing(true);
 
+        loadingBar.addClassName("dashboard-loading-bar");
         add(loadingBar);
         add(createHeader());
         add(createKpiRow());
@@ -145,8 +152,24 @@ public class DashboardView extends VerticalLayout implements AiContextProvider {
         titles.setSpacing(false);
 
         OrderTypeFilter filter = new OrderTypeFilter();
+        filter.addSelectionListener(scope -> {
+            orderScope = scope;
+            reload();
+        });
 
-        HorizontalLayout header = new HorizontalLayout(titles, filter);
+        Button explain = new Button(Messages.get("dashboard.ai.explain"),
+                VaadinIcon.SPARK_LINE.create(),
+                event -> DashboardAiPanel.requestExplain(this,
+                        Messages.get("dashboard.ai.explainQuestion")));
+        explain.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+        explain.addClassName("dashboard-explain-button");
+
+        HorizontalLayout tools = new HorizontalLayout(filter, explain);
+        tools.setPadding(false);
+        tools.setSpacing(true);
+        tools.setAlignItems(FlexComponent.Alignment.CENTER);
+
+        HorizontalLayout header = new HorizontalLayout(titles, tools);
         header.addClassName("dashboard-header");
         header.setWidthFull();
         header.setAlignItems(FlexComponent.Alignment.CENTER);
@@ -156,7 +179,34 @@ public class DashboardView extends VerticalLayout implements AiContextProvider {
 
     @Override
     public AiPageContext aiPageContext() {
-        return new AiPageContext(Messages.get("nav.dashboard"), dashboardSummary(), AiTools.SALES_REPORT);
+        LocalDate today = LocalDate.now();
+        Map<String, Object> filters = new LinkedHashMap<>();
+        filters.put("orderType", orderScope.name());
+
+        Map<String, Object> metrics = new LinkedHashMap<>();
+        if (latestSettlement != null) {
+            if (latestSettlement.getTotalSales() != null) {
+                metrics.put("sales", latestSettlement.getTotalSales());
+            }
+            metrics.put("transactions", latestSettlement.getTotalOrders());
+            if (latestSettlement.getTotalRefunds() != null) {
+                metrics.put("refunds", latestSettlement.getTotalRefunds());
+            }
+        }
+        if (latestOrderVolume != null) {
+            metrics.put("peakOrders", intOrZero(latestOrderVolume.getPeakTimeOrders()));
+            metrics.put("offPeakOrders", intOrZero(latestOrderVolume.getNonPeakTimeOrders()));
+        }
+
+        return new AiPageContext("dashboard", Messages.get("nav.dashboard"),
+                new AiPageContext.Period(today.toString(), today.toString()),
+                filters, metrics, null,
+                List.of(
+                        Messages.get("dashboard.ai.suggest.sales"),
+                        Messages.get("dashboard.ai.suggest.bestSellers"),
+                        Messages.get("dashboard.ai.suggest.payment")),
+                DashboardInsightRules.evaluate(latestSettlement, latestTopProducts,
+                        latestOrderVolume, latestAttention));
     }
 
     public String dashboardSummary() {
@@ -373,6 +423,8 @@ public class DashboardView extends VerticalLayout implements AiContextProvider {
     }
 
     private void loadDashboard() {
+        int token = loadToken.incrementAndGet();
+        AtomicInteger loadPending = new AtomicInteger(7);
         loadingBar.start();
         loadErrored = false;
         latestSettlement = null;
@@ -383,72 +435,68 @@ public class DashboardView extends VerticalLayout implements AiContextProvider {
         latestOrders = null;
         latestPromotions = List.of();
         latestAttention = List.of();
-        pending.set(7);
 
         LocalDateTime start = LocalDate.now().atStartOfDay();
         LocalDateTime end = LocalDateTime.now();
+        String orderType = orderTypeParam();
 
         reportService.getSettlementAsync(
-                settlement -> UiUtil.safeAccess(ui, () -> {
-                    applySettlement(settlement);
-                    checkDone();
-                }),
-                error -> onLoadError("settlement", error), start, end, List.of());
+                settlement -> onLoaded(token, loadPending, () -> applySettlement(settlement)),
+                error -> onLoadError(token, loadPending, "settlement", error), start, end, List.of(), orderType);
         reportService.getTopProductsAsync(
-                products -> UiUtil.safeAccess(ui, () -> {
-                    applyTopProducts(products);
-                    checkDone();
-                }),
-                error -> onLoadError("top-products", error), start, end, TOP_MENU_LIMIT, List.of());
+                products -> onLoaded(token, loadPending, () -> applyTopProducts(products)),
+                error -> onLoadError(token, loadPending, "top-products", error), start, end, TOP_MENU_LIMIT,
+                List.of(), orderType);
         reportService.getDailyAsync(
-                days -> UiUtil.safeAccess(ui, () -> {
-                    applyDaily(days);
-                    checkDone();
-                }),
-                error -> onLoadError("daily", error), start, end, List.of());
+                days -> onLoaded(token, loadPending, () -> applyDaily(days)),
+                error -> onLoadError(token, loadPending, "daily", error), start, end, List.of(), orderType);
         reportService.getSalesAsync(
-                rows -> UiUtil.safeAccess(ui, () -> {
-                    applySales(rows);
-                    checkDone();
-                }),
-                error -> onLoadError("sales", error), start, end, List.of());
+                rows -> onLoaded(token, loadPending, () -> applySales(rows)),
+                error -> onLoadError(token, loadPending, "sales", error), start, end, List.of(), orderType);
         reportService.getOrderVolumeAsync(
-                volume -> UiUtil.safeAccess(ui, () -> {
-                    applyOrderVolume(volume);
-                    checkDone();
-                }),
-                error -> onLoadError("order-volume", error), start, end, List.of());
+                volume -> onLoaded(token, loadPending, () -> applyOrderVolume(volume)),
+                error -> onLoadError(token, loadPending, "order-volume", error), start, end, List.of(), orderType);
         orderService.getRecentOrdersAsync(
-                page -> UiUtil.safeAccess(ui, () -> {
-                    applyOrders(page);
-                    checkDone();
-                }),
-                error -> onLoadError("orders", error), RECENT_ORDER_LIMIT, null);
+                page -> onLoaded(token, loadPending, () -> applyOrders(page)),
+                error -> onLoadError(token, loadPending, "orders", error), RECENT_ORDER_LIMIT, null, orderType);
         promotionService.getPromotionsAsync(
-                result -> UiUtil.safeAccess(ui, () -> {
-                    applyPromotions(result);
-                    checkDone();
-                }),
-                error -> onLoadError("promotions", error), 1, PROMOTION_LIMIT,
+                result -> onLoaded(token, loadPending, () -> applyPromotions(result)),
+                error -> onLoadError(token, loadPending, "promotions", error), 1, PROMOTION_LIMIT,
                 PromotionStatus.ACTIVE.name(), null, null, null);
     }
 
-    private void checkDone() {
-        if (pending.decrementAndGet() != 0) {
-            return;
-        }
+    private void onLoaded(int token, AtomicInteger loadPending, Runnable apply) {
         UiUtil.safeAccess(ui, () -> {
-            loadingBar.stop();
-            if (loadErrored) {
-                UiUtil.errorWithRetry(Messages.get("dashboard.loadFailed"), this::reload);
+            if (token != loadToken.get()) {
+                return;
             }
+            apply.run();
+            checkDone(token, loadPending);
         });
     }
 
-    private void onLoadError(String what, Throwable error) {
+    private void checkDone(int token, AtomicInteger loadPending) {
+        if (loadPending.decrementAndGet() != 0) {
+            return;
+        }
+        if (token != loadToken.get()) {
+            return;
+        }
+        loadingBar.stop();
+        if (loadErrored) {
+            UiUtil.errorWithRetry(Messages.get("dashboard.loadFailed"), this::reload);
+        }
+    }
+
+    private void onLoadError(int token, AtomicInteger loadPending, String what, Throwable error) {
         log.warn("Could not load dashboard {}", what, error);
-        loadErrored = true;
-        checkDone();
+        UiUtil.safeAccess(ui, () -> {
+            if (token != loadToken.get()) {
+                return;
+            }
+            loadErrored = true;
+            checkDone(token, loadPending);
+        });
     }
 
     private void reload() {
@@ -459,6 +507,10 @@ public class DashboardView extends VerticalLayout implements AiContextProvider {
             refundsCard.setValue("—");
             loadDashboard();
         });
+    }
+
+    private String orderTypeParam() {
+        return orderScope == OrderTypeFilter.Scope.ALL ? null : orderScope.name();
     }
 
     private void applySettlement(SettlementReportDto settlement) {

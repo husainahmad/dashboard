@@ -7,7 +7,6 @@ import com.harmoni.menu.dashboard.event.promotion.PromotionDeleteEventListener;
 import com.harmoni.menu.dashboard.layout.AbstractListView;
 import com.harmoni.menu.dashboard.layout.ai.AiContextProvider;
 import com.harmoni.menu.dashboard.layout.ai.AiPageContext;
-import com.harmoni.menu.dashboard.layout.ai.AiTools;
 import com.harmoni.menu.dashboard.layout.component.TabManager;
 import com.harmoni.menu.dashboard.layout.enums.PromotionStatus;
 import com.harmoni.menu.dashboard.layout.enums.PromotionType;
@@ -43,6 +42,7 @@ import org.apache.commons.lang3.ObjectUtils;
 
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -94,29 +94,26 @@ public class PromotionListView extends AbstractListView implements AiContextProv
 
     @Override
     public AiPageContext aiPageContext() {
-        StringBuilder summary = new StringBuilder();
+        Map<String, Object> filters = new LinkedHashMap<>();
         BrandDto brand = brandFilter.getValue();
         PromotionStatus status = statusFilter.getValue();
         PromotionType type = typeFilter.getValue();
-        summary.append(Messages.get("ai.context.brand")).append(": ")
-                .append(brand == null || brand.getName() == null
-                        ? Messages.get("ai.context.none") : brand.getName()).append('\n');
-        summary.append(Messages.get("ai.context.status")).append(": ")
-                .append(status == null ? Messages.get("ai.context.all") : status.getLabel()).append('\n');
-        summary.append(Messages.get("ai.context.type")).append(": ")
-                .append(type == null ? Messages.get("ai.context.all") : type.getLabel()).append('\n');
+        filters.put("brand", brand == null || brand.getName() == null || brand.getName().isBlank()
+                ? Messages.get("ai.context.none") : brand.getName());
+        filters.put("status", status == null ? Messages.get("ai.context.all") : status.getLabel());
+        filters.put("type", type == null ? Messages.get("ai.context.all") : type.getLabel());
         if (filterText.getValue() != null && !filterText.getValue().isBlank()) {
-            summary.append(Messages.get("ai.context.search")).append(": ")
-                    .append(filterText.getValue()).append('\n');
+            filters.put("search", filterText.getValue());
         }
-        summary.append(Messages.get("ai.context.promotionsOnPage")).append(": ")
-                .append(visiblePromotions).append('\n');
-        summary.append(Messages.get("ai.context.currentPage")).append(": ")
-                .append(currentPage).append('\n');
-        summary.append(Messages.get("ai.context.totalPages")).append(": ")
-                .append(totalPages).append('\n');
-        return new AiPageContext(Messages.get("page.promotion.title"), summary.toString(),
-                AiTools.LIST_PROMOTIONS);
+
+        Map<String, Object> metrics = new LinkedHashMap<>();
+        metrics.put("promotionsOnPage", visiblePromotions);
+        metrics.put("currentPage", currentPage);
+        metrics.put("totalPages", totalPages);
+
+        return new AiPageContext("promotions", Messages.get("page.promotion.title"), null,
+                filters, metrics, null,
+                List.of(Messages.get("dashboard.ai.suggest.promotions")));
     }
 
     @Override

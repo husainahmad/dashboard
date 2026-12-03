@@ -73,24 +73,32 @@ public class ScopeService implements Serializable {
         boolean hasGlobal = false;
 
         for (AssignmentDto scope : scopes) {
-            Integer id = scope.getScopeId() == null ? null : scope.getScopeId().intValue();
-            if (id == null) {
+            String scopeType = scope.getScopeType() == null ? "" : scope.getScopeType();
+            if ("GLOBAL".equals(scopeType)) {
+                hasGlobal = true;
                 continue;
             }
-            switch (scope.getScopeType() == null ? "" : scope.getScopeType()) {
+            Integer id = scope.getScopeId() == null ? null : scope.getScopeId().intValue();
+            boolean validId = id != null && id > 0;
+            switch (scopeType) {
                 case ScopeLabels.BRAND -> {
-                    brandIds.add(id);
                     hasBrand = true;
+                    if (validId) {
+                        brandIds.add(id);
+                    }
                 }
                 case ScopeLabels.CHAIN -> {
-                    chainIds.add(id);
                     hasChain = true;
+                    if (validId) {
+                        chainIds.add(id);
+                    }
                 }
                 case ScopeLabels.STORE -> {
-                    storeIds.add(id);
                     hasStore = true;
+                    if (validId) {
+                        storeIds.add(id);
+                    }
                 }
-                case "GLOBAL" -> hasGlobal = true;
                 default -> {
                     // Unknown scope types are ignored rather than widening access.
                 }
@@ -99,17 +107,20 @@ public class ScopeService implements Serializable {
 
         StoreDto store = accessService.getStore();
         boolean hasStoreContext = store != null;
-        if (scopes.isEmpty() && hasStoreContext) {
-            addIfNotNull(brandIds, accessService.getBrandId());
-            addIfNotNull(chainIds, accessService.getChainId());
-            addIfNotNull(storeIds, accessService.getStoreId());
-            hasStore = true;
-        }
-        if (!hasBrand && (hasChain || hasStore || scopes.isEmpty())) {
-            addIfNotNull(brandIds, accessService.getBrandId());
-        }
-        if (hasStore && chainIds.isEmpty()) {
-            addIfNotNull(chainIds, accessService.getChainId());
+        boolean noValidScopeIds = brandIds.isEmpty() && chainIds.isEmpty() && storeIds.isEmpty();
+        if (hasStoreContext && !hasGlobal) {
+            if (brandIds.isEmpty() && (hasBrand || hasChain || hasStore || noValidScopeIds)) {
+                addIfNotNull(brandIds, accessService.getBrandId());
+            }
+            if (chainIds.isEmpty() && (hasChain || hasStore || noValidScopeIds)) {
+                addIfNotNull(chainIds, accessService.getChainId());
+            }
+            if (storeIds.isEmpty() && (hasStore || noValidScopeIds)) {
+                addIfNotNull(storeIds, accessService.getStoreId());
+                if (accessService.getStoreId() != null && accessService.getStoreId() > 0) {
+                    hasStore = true;
+                }
+            }
         }
 
         boolean global = hasGlobal || (scopes.isEmpty() && !hasStoreContext);
@@ -124,7 +135,7 @@ public class ScopeService implements Serializable {
     }
 
     private static void addIfNotNull(Set<Integer> target, Integer value) {
-        if (value != null) {
+        if (value != null && value > 0) {
             target.add(value);
         }
     }
@@ -217,7 +228,7 @@ public class ScopeService implements Serializable {
         }
 
         public boolean canAccessBrand(Integer brandId) {
-            return global || brandId == null || brandIds.contains(brandId);
+            return global || brandId == null || brandIds.isEmpty() || brandIds.contains(brandId);
         }
 
         /**
@@ -231,7 +242,7 @@ public class ScopeService implements Serializable {
             if (!chainIds.isEmpty()) {
                 return chainIds.contains(chainId);
             }
-            return brandIds.contains(brandId);
+            return brandIds.isEmpty() || brandIds.contains(brandId);
         }
 
         /**
@@ -244,7 +255,7 @@ public class ScopeService implements Serializable {
                 return true;
             }
             if (storeScoped) {
-                return storeIds.contains(storeId);
+                return storeIds.isEmpty() || storeIds.contains(storeId);
             }
             if (!chainIds.isEmpty()) {
                 return chainIds.contains(chainId);
@@ -276,6 +287,9 @@ public class ScopeService implements Serializable {
                         .filter(chain -> chainIds.contains(chain.getId()))
                         .toList();
             }
+            if (brandIds.isEmpty()) {
+                return new ArrayList<>(chains);
+            }
             return chains.stream()
                     .filter(chain -> brandIds.contains(chain.getBrandId()))
                     .toList();
@@ -290,7 +304,7 @@ public class ScopeService implements Serializable {
             }
             if (storeScoped) {
                 return stores.stream()
-                        .filter(store -> storeIds.contains(store.getId()))
+                        .filter(store -> storeIds.isEmpty() || storeIds.contains(store.getId()))
                         .toList();
             }
             if (!chainIds.isEmpty()) {
@@ -305,10 +319,37 @@ public class ScopeService implements Serializable {
             if (brands == null || brands.isEmpty()) {
                 return null;
             }
-            return brands.stream()
-                    .filter(brand -> Objects.equals(brand.getId(), loginBrandId))
-                    .findFirst()
-                    .orElse(brands.getFirst());
+            BrandDto login = loginBrandId == null || loginBrandId <= 0 ? null
+                    : brands.stream()
+                            .filter(brand -> Objects.equals(brand.getId(), loginBrandId))
+                            .findFirst()
+                            .orElse(null);
+            return login != null ? login : brands.getFirst();
+        }
+
+        /**
+         * Resolves the brand to preselect on a page: the explicitly preferred brand
+         * when it is still allowed, otherwise the login brand, otherwise the first
+         * allowed brand. Never returns a synthetic id (such as {@code 0}).
+         *
+         * @param brands            the brands the caller may see
+         * @param preferredBrandId  the brand to prefer, may be {@code null}
+         * @return the resolved brand, or {@code null} when no brand is allowed
+         */
+        public BrandDto resolveBrand(List<BrandDto> brands, Integer preferredBrandId) {
+            if (brands == null || brands.isEmpty()) {
+                return null;
+            }
+            if (preferredBrandId != null && preferredBrandId > 0) {
+                BrandDto preferred = brands.stream()
+                        .filter(brand -> Objects.equals(brand.getId(), preferredBrandId))
+                        .findFirst()
+                        .orElse(null);
+                if (preferred != null) {
+                    return preferred;
+                }
+            }
+            return defaultBrand(brands);
         }
 
         public ChainDto defaultChain(List<ChainDto> chains) {

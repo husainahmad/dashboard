@@ -124,7 +124,7 @@ public class StoreCascade implements Serializable {
     private void selectDefaultBrand(List<BrandDto> brands, ScopeService.ScopeSnapshot scope) {
         BrandDto match = findBy(brands, BrandDto::getId, defaults.brandId());
         if (match == null && scope != null) {
-            match = scope.defaultBrand(brands);
+            match = scope.resolveBrand(brands, defaults.brandId());
         }
         if (match == null && selectFirstWhenMissing) {
             match = brands.getFirst();

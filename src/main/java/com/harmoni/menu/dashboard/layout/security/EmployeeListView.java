@@ -186,7 +186,7 @@ public class EmployeeListView extends VerticalLayout {
     }
 
     private String scopeDetail(AssignmentDto assignment) {
-        if (assignment.getScopeId() == null) {
+        if (assignment.getScopeId() == null || assignment.getScopeId() <= 0) {
             return "-";
         }
         int id = assignment.getScopeId().intValue();

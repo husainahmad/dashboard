@@ -1164,7 +1164,7 @@ public class PromotionForm extends FormLayout {
                 ? brandSelect.getListDataView().getItems().count() > 1
                 : scope.canSelectBrand(brandSelect.getListDataView().getItems().count())));
         if (wanted == null && scope != null) {
-            BrandDto defaultBrand = scope.defaultBrand(allowed);
+            BrandDto defaultBrand = scope.resolveBrand(allowed, sessionBrandId());
             wanted = defaultBrand == null ? null : idOf(defaultBrand.getId());
         }
         if (!selectBrand(wanted)) {
@@ -1520,7 +1520,8 @@ public class PromotionForm extends FormLayout {
         if (user == null || user.getStoreDto() == null || user.getStoreDto().getChainDto() == null) {
             return null;
         }
-        return user.getStoreDto().getChainDto().getBrandId();
+        Integer brandId = user.getStoreDto().getChainDto().getBrandId();
+        return brandId != null && brandId > 0 ? brandId : null;
     }
 
     private void addValidation() {

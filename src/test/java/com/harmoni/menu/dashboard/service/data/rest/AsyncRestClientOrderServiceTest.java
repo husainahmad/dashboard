@@ -35,19 +35,27 @@ class AsyncRestClientOrderServiceTest {
 
     @Test
     void buildOrderPageUri_usesDefaultLimit() {
-        String uri = client.buildOrderPageUri(null, null);
+        String uri = client.buildOrderPageUri(null, null, null);
 
         assertTrue(uri.startsWith(BASE_URL), uri);
         assertTrue(uri.contains("limit=10"), uri);
         assertFalse(uri.contains("beforeId="), uri);
+        assertFalse(uri.contains("orderType="), uri);
     }
 
     @Test
     void buildOrderPageUri_appendsCursorWhenPresent() {
-        String uri = client.buildOrderPageUri(25, 99);
+        String uri = client.buildOrderPageUri(25, 99, null);
 
         assertTrue(uri.contains("limit=25"), uri);
         assertTrue(uri.contains("beforeId=99"), uri);
+    }
+
+    @Test
+    void buildOrderPageUri_appendsOrderTypeWhenScoped() {
+        String uri = client.buildOrderPageUri(null, null, "TAKEAWAY");
+
+        assertTrue(uri.contains("orderType=TAKEAWAY"), uri);
     }
 
     @Test
