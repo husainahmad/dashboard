@@ -3,6 +3,7 @@ package com.harmoni.menu.dashboard.service.data.rest;
 import com.harmoni.menu.dashboard.configuration.CustomerProperties;
 import com.harmoni.menu.dashboard.dto.CustomerDto;
 import com.harmoni.menu.dashboard.dto.CustomerPageDto;
+import com.harmoni.menu.dashboard.dto.CustomerTransactionPageDto;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -95,5 +96,42 @@ public class AsyncRestClientCustomerService extends AsyncRestClientBase {
      */
     String buildCustomerUri(Long customerId) {
         return String.format(customerProperties.getUrl().getCustomersById(), customerId);
+    }
+
+    /**
+     * Asynchronously fetches one cursor page of a customer's sales, most recent
+     * first. The customer service answers with a plain JSON page.
+     *
+     * @param callback      success callback with the customer's transaction page
+     * @param errorCallback error callback for handling failures
+     * @param customerId    the customer whose history to load
+     * @param beforeId      return only transactions older than this id; null for the first page
+     * @param limit         the page size; null or non-positive uses the server default
+     */
+    public void getCustomerTransactionsAsync(AsyncRestCallback<CustomerTransactionPageDto> callback,
+                                             AsyncRestCallback<Throwable> errorCallback,
+                                             Long customerId, Long beforeId, Integer limit) {
+        makeAsyncRawRequestWithoutLogout(buildCustomerTransactionsUri(customerId, beforeId, limit),
+                CustomerTransactionPageDto.class, callback, errorCallback);
+    }
+
+    /**
+     * Builds the transaction-history URI for the given customer and cursor.
+     *
+     * @param customerId the customer whose history to load
+     * @param beforeId   return only transactions older than this id, or null
+     * @param limit      the page size, or null for the server default
+     * @return the fully built history URI
+     */
+    String buildCustomerTransactionsUri(Long customerId, Long beforeId, Integer limit) {
+        UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(
+                String.format(customerProperties.getUrl().getCustomerTransactions(), customerId));
+        if (beforeId != null) {
+            builder.queryParam("beforeId", beforeId);
+        }
+        if (limit != null && limit > 0) {
+            builder.queryParam("limit", limit);
+        }
+        return builder.toUriString();
     }
 }

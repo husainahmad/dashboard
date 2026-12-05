@@ -1,7 +1,11 @@
 package com.harmoni.menu.dashboard.layout.customer;
 
 import com.harmoni.menu.dashboard.dto.CustomerDto;
+import com.harmoni.menu.dashboard.dto.CustomerTransactionDto;
+import com.harmoni.menu.dashboard.layout.util.UiUtil;
 import com.harmoni.menu.dashboard.util.Messages;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.H3;
@@ -14,7 +18,9 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import org.apache.commons.lang3.ObjectUtils;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 
 /**
  * Right-hand card of the Customer page: the selected customer's profile,
@@ -26,8 +32,22 @@ public class CustomerDetailCard extends VerticalLayout {
 
     private final VerticalLayout empty = new VerticalLayout();
     private final VerticalLayout content = new VerticalLayout();
+    private final VerticalLayout transactionBody = new VerticalLayout();
+    private final Span transactionPageLabel = new Span();
+    private final Button transactionPrevious = new Button(VaadinIcon.ARROW_LEFT.create());
+    private final Button transactionNext = new Button(VaadinIcon.ARROW_RIGHT.create());
+    private final HorizontalLayout transactionFooter = new HorizontalLayout();
 
     private CustomerDto customer;
+    private List<CustomerTransactionDto> transactions = List.of();
+    private boolean transactionsLoading;
+    private boolean transactionsFailed;
+    private int transactionPageNumber = 1;
+    private boolean transactionHasPrevious;
+    private boolean transactionHasMore;
+
+    private Runnable transactionPreviousListener;
+    private Runnable transactionNextListener;
 
     public CustomerDetailCard() {
         addClassName("customer-detail-card");
@@ -40,8 +60,49 @@ public class CustomerDetailCard extends VerticalLayout {
         content.setSpacing(false);
         content.setSizeFull();
         content.setVisible(false);
+
+        transactionBody.addClassName("customer-transactions");
+        transactionBody.setPadding(false);
+        transactionBody.setSpacing(false);
+
+        configureTransactionPager();
+
         add(empty);
         setFlexGrow(1, empty);
+    }
+
+    private void configureTransactionPager() {
+        transactionPrevious.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
+        transactionPrevious.getElement().setAttribute("title", Messages.get("action.previous"));
+        transactionPrevious.addClickListener(event -> {
+            if (transactionPreviousListener != null) {
+                transactionPreviousListener.run();
+            }
+        });
+
+        transactionNext.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
+        transactionNext.getElement().setAttribute("title", Messages.get("action.next"));
+        transactionNext.addClickListener(event -> {
+            if (transactionNextListener != null) {
+                transactionNextListener.run();
+            }
+        });
+
+        transactionPageLabel.addClassName("customer-transactions-page");
+        transactionFooter.addClassName("customer-transactions-footer");
+        transactionFooter.setWidthFull();
+        transactionFooter.setAlignItems(Alignment.CENTER);
+        transactionFooter.add(transactionPageLabel, transactionPrevious, transactionNext);
+        transactionFooter.setFlexGrow(1, transactionPageLabel);
+        transactionFooter.setVisible(false);
+    }
+
+    public void setTransactionsPreviousListener(Runnable listener) {
+        this.transactionPreviousListener = listener;
+    }
+
+    public void setTransactionsNextListener(Runnable listener) {
+        this.transactionNextListener = listener;
     }
 
     /**
@@ -52,6 +113,7 @@ public class CustomerDetailCard extends VerticalLayout {
     public void show(CustomerDto customer) {
         this.customer = customer;
         if (customer == null) {
+            resetTransactions();
             removeAll();
             buildEmptyState();
             content.setVisible(false);
@@ -59,16 +121,150 @@ public class CustomerDetailCard extends VerticalLayout {
             setFlexGrow(1, empty);
             return;
         }
+        transactions = List.of();
+        transactionsLoading = true;
+        transactionsFailed = false;
         render();
+    }
+
+    /**
+     * Marks the transaction section as loading. The rows stay empty until
+     * {@link #setTransactions(List)} or {@link #setTransactionsFailed()} lands.
+     *
+     * @param loading true while the history request is in flight
+     */
+    public void setTransactionsLoading(boolean loading) {
+        this.transactionsLoading = loading;
+        if (loading) {
+            this.transactions = List.of();
+            this.transactionsFailed = false;
+        }
+        renderTransactions();
+    }
+
+    /**
+     * Replaces the transaction list with the loaded page, most recent first.
+     *
+     * @param transactions the transactions of the page, or {@code null}
+     * @param page         the one-based page number
+     * @param hasPrevious  true when an earlier page can be loaded
+     * @param hasMore      true when a later page can be loaded
+     */
+    public void setTransactions(List<CustomerTransactionDto> transactions, int page,
+                                boolean hasPrevious, boolean hasMore) {
+        this.transactions = transactions == null ? List.of() : new ArrayList<>(transactions);
+        this.transactionsLoading = false;
+        this.transactionsFailed = false;
+        this.transactionPageNumber = page;
+        this.transactionHasPrevious = hasPrevious;
+        this.transactionHasMore = hasMore;
+        renderTransactions();
+    }
+
+    /**
+     * Shows the failure state when the history request could not be completed.
+     */
+    public void setTransactionsFailed() {
+        this.transactions = List.of();
+        this.transactionsLoading = false;
+        this.transactionsFailed = true;
+        renderTransactions();
+    }
+
+    private void resetTransactions() {
+        transactions = List.of();
+        transactionsLoading = false;
+        transactionsFailed = false;
+        transactionPageNumber = 1;
+        transactionHasPrevious = false;
+        transactionHasMore = false;
+        renderTransactions();
     }
 
     private void render() {
         content.removeAll();
-        content.add(header(), info());
+        content.add(header(), info(), transactionsSection());
         content.setVisible(true);
         removeAll();
         add(content);
         setFlexGrow(1, content);
+    }
+
+    private VerticalLayout transactionsSection() {
+        VerticalLayout section = new VerticalLayout();
+        section.addClassName("customer-transactions-section");
+        section.setPadding(false);
+        section.setSpacing(false);
+
+        H3 title = new H3(Messages.get("customer.transactions.title"));
+        title.addClassName("customer-transactions-title");
+
+        section.add(title, transactionBody, transactionFooter);
+        renderTransactions();
+        return section;
+    }
+
+    private void renderTransactions() {
+        transactionBody.removeAll();
+        updateTransactionFooter();
+        if (transactionsLoading) {
+            transactionBody.add(transactionMessage(Messages.get("customer.transactions.loading"), false));
+            return;
+        }
+        if (transactionsFailed) {
+            transactionBody.add(transactionMessage(Messages.get("customer.transactions.failed"), true));
+            return;
+        }
+        if (transactions.isEmpty()) {
+            transactionBody.add(transactionMessage(Messages.get("customer.transactions.empty"), false));
+            return;
+        }
+        for (CustomerTransactionDto transaction : transactions) {
+            transactionBody.add(transactionRow(transaction));
+        }
+    }
+
+    private void updateTransactionFooter() {
+        boolean visible = !transactionsLoading && !transactionsFailed && !transactions.isEmpty();
+        transactionFooter.setVisible(visible);
+        if (!visible) {
+            return;
+        }
+        transactionPageLabel.setText(Messages.get("customer.transactions.page", transactionPageNumber));
+        transactionPrevious.setEnabled(transactionHasPrevious);
+        transactionNext.setEnabled(transactionHasMore);
+    }
+
+    private Span transactionMessage(String text, boolean failed) {
+        Span message = new Span(text);
+        message.addClassName("customer-transactions-message");
+        if (failed) {
+            message.addClassName("customer-transactions-failed");
+        }
+        return message;
+    }
+
+    private Div transactionRow(CustomerTransactionDto transaction) {
+        Span order = new Span(transaction.getOrderId() == null ? "-"
+                : Messages.get("customer.transactions.order", transaction.getOrderId()));
+        order.addClassName("customer-transaction-order");
+
+        Span date = new Span(formatDate(transaction.getPaidAt()));
+        date.addClassName("customer-transaction-date");
+
+        Div info = new Div(order, date);
+        info.addClassName("customer-transaction-info");
+
+        int itemCount = transaction.getItems() == null ? 0 : transaction.getItems().size();
+        Span items = new Span(Messages.get("customer.transactions.items", itemCount));
+        items.addClassName("customer-transaction-items");
+
+        Span amount = new Span(UiUtil.rupiah(transaction.getTotalAmount()));
+        amount.addClassName("customer-transaction-amount");
+
+        Div row = new Div(info, items, amount);
+        row.addClassName("customer-transaction-row");
+        return row;
     }
 
     private void buildEmptyState() {

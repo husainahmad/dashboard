@@ -39,6 +39,8 @@ public class CustomerView extends VerticalLayout implements AiContextProvider {
 
     private static final int PAGE_SIZE = 10;
 
+    private static final int TRANSACTION_PAGE_SIZE = 5;
+
     private final AsyncRestClientCustomerService asyncRestClientCustomerService;
     private final AsyncRestClientOrganizationService asyncRestClientOrganizationService;
     private final AccessService accessService;
@@ -49,10 +51,15 @@ public class CustomerView extends VerticalLayout implements AiContextProvider {
     private final TextField search = new TextField();
 
     private List<CustomerDto> pageCustomers = new ArrayList<>();
+    private final List<Long> transactionCursorHistory = new ArrayList<>();
     private CustomerDto selectedCustomer;
     private int currentPage = 1;
     private int totalPages;
     private long totalCustomers;
+    private Long transactionBeforeId;
+    private Long transactionNextCursor;
+    private boolean transactionHasMore;
+    private int transactionPage = 1;
     private boolean shortcutsWired;
     private boolean brandsLoaded;
 
@@ -120,6 +127,8 @@ public class CustomerView extends VerticalLayout implements AiContextProvider {
                 fetchCustomers();
             }
         });
+        detailCard.setTransactionsPreviousListener(this::previousTransactionPage);
+        detailCard.setTransactionsNextListener(this::nextTransactionPage);
     }
 
     @Override
@@ -239,6 +248,68 @@ public class CustomerView extends VerticalLayout implements AiContextProvider {
         selectedCustomer = customer;
         listCard.select(customer);
         detailCard.show(customer);
+        resetTransactionPaging();
+        loadTransactions(customer);
+    }
+
+    private void resetTransactionPaging() {
+        transactionCursorHistory.clear();
+        transactionBeforeId = null;
+        transactionNextCursor = null;
+        transactionHasMore = false;
+        transactionPage = 1;
+    }
+
+    private void loadTransactions(CustomerDto customer) {
+        if (customer == null || customer.getId() == null) {
+            detailCard.setTransactions(List.of(), 1, false, false);
+            return;
+        }
+        Long customerId = customer.getId();
+        detailCard.setTransactionsLoading(true);
+        asyncRestClientCustomerService.getCustomerTransactionsAsync(
+                result -> UiUtil.safeAccess(getUI().orElse(null), () -> {
+                    if (!isSelected(customerId)) {
+                        return;
+                    }
+                    transactionNextCursor = result == null ? null : result.getNextCursor();
+                    transactionHasMore = result != null && result.isHasMore();
+                    detailCard.setTransactions(
+                            result == null ? List.of() : result.getTransactions(),
+                            transactionPage,
+                            !transactionCursorHistory.isEmpty(),
+                            transactionHasMore);
+                }),
+                error -> UiUtil.safeAccess(getUI().orElse(null), () -> {
+                    if (!isSelected(customerId)) {
+                        return;
+                    }
+                    detailCard.setTransactionsFailed();
+                }),
+                customerId, transactionBeforeId, TRANSACTION_PAGE_SIZE);
+    }
+
+    private void previousTransactionPage() {
+        if (transactionCursorHistory.isEmpty() || selectedCustomer == null) {
+            return;
+        }
+        transactionBeforeId = transactionCursorHistory.remove(transactionCursorHistory.size() - 1);
+        transactionPage--;
+        loadTransactions(selectedCustomer);
+    }
+
+    private void nextTransactionPage() {
+        if (!transactionHasMore || transactionNextCursor == null || selectedCustomer == null) {
+            return;
+        }
+        transactionCursorHistory.add(transactionBeforeId);
+        transactionBeforeId = transactionNextCursor;
+        transactionPage++;
+        loadTransactions(selectedCustomer);
+    }
+
+    private boolean isSelected(Long customerId) {
+        return selectedCustomer != null && Objects.equals(selectedCustomer.getId(), customerId);
     }
 
     private static ScopeService.ScopeSnapshot scope() {

@@ -25,4 +25,6 @@ public class CustomerUrlProperties implements Serializable {
     private String customers = DEFAULT_BASE_URL;
 
     private String customersById = DEFAULT_BASE_URL + "/%d";
+
+    private String customerTransactions = DEFAULT_BASE_URL + "/%d/transactions";
 }

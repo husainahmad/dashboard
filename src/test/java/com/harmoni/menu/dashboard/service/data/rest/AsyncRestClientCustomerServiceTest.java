@@ -30,6 +30,7 @@ class AsyncRestClientCustomerServiceTest {
         CustomerUrlProperties url = new CustomerUrlProperties();
         url.setCustomers(BASE_URL);
         url.setCustomersById(BASE_URL + "/%d");
+        url.setCustomerTransactions(BASE_URL + "/%d/transactions");
         CustomerProperties properties = new CustomerProperties();
         properties.setUrl(url);
         client = new AsyncRestClientCustomerService(properties, null);
@@ -62,6 +63,17 @@ class AsyncRestClientCustomerServiceTest {
     @Test
     void buildCustomerUri_appendsId() {
         assertEquals(BASE_URL + "/42", client.buildCustomerUri(42L));
+    }
+
+    @Test
+    void buildCustomerTransactionsUri_appendsHistoryPathAndCursor() {
+        String firstPage = client.buildCustomerTransactionsUri(42L, null, 5);
+        String nextPage = client.buildCustomerTransactionsUri(42L, 9L, 5);
+
+        assertEquals(BASE_URL + "/42/transactions?limit=5", firstPage);
+        assertTrue(nextPage.startsWith(BASE_URL + "/42/transactions?"), nextPage);
+        assertTrue(nextPage.contains("beforeId=9"), nextPage);
+        assertTrue(nextPage.contains("limit=5"), nextPage);
     }
 
     @Test

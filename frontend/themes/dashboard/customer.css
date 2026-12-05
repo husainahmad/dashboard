@@ -256,3 +256,91 @@
     color: var(--app-text);
     overflow-wrap: anywhere;
 }
+
+/* ---------- Transaction history ---------- */
+
+.customer-transactions-section {
+    margin-top: var(--lumo-space-m);
+    padding-top: var(--lumo-space-m);
+    border-top: 1px solid var(--app-border);
+}
+
+.customer-transactions-title {
+    margin: 0 0 var(--lumo-space-s);
+    font-size: var(--lumo-font-size-m);
+    font-weight: 700;
+    color: var(--app-text);
+}
+
+.customer-transactions {
+    display: flex;
+    flex-direction: column;
+    max-height: 340px;
+    overflow-y: auto;
+}
+
+.customer-transactions-message {
+    font-size: var(--lumo-font-size-s);
+    color: var(--app-text-muted);
+    padding: var(--lumo-space-s) 0;
+}
+
+.customer-transactions-failed {
+    color: var(--lumo-error-text-color);
+}
+
+.customer-transaction-row {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: var(--lumo-space-m);
+    padding: 10px 0;
+    border-bottom: 1px solid var(--app-border);
+}
+
+.customer-transaction-row:last-child {
+    border-bottom: none;
+}
+
+.customer-transaction-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.customer-transaction-order {
+    font-size: var(--lumo-font-size-s);
+    font-weight: 600;
+    color: var(--app-text);
+}
+
+.customer-transaction-date {
+    font-size: var(--lumo-font-size-xs);
+    color: var(--app-text-muted);
+}
+
+.customer-transaction-items {
+    font-size: var(--lumo-font-size-xs);
+    color: var(--app-text-muted);
+    white-space: nowrap;
+}
+
+.customer-transaction-amount {
+    font-size: var(--lumo-font-size-s);
+    font-weight: 700;
+    color: var(--app-text);
+    white-space: nowrap;
+}
+
+.customer-transactions-footer {
+    margin-top: var(--lumo-space-s);
+    padding-top: var(--lumo-space-s);
+    border-top: 1px solid var(--app-border);
+    gap: var(--lumo-space-xs);
+}
+
+.customer-transactions-page {
+    font-size: var(--lumo-font-size-s);
+    color: var(--app-text-muted);
+}
