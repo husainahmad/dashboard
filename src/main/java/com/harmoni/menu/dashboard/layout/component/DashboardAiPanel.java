@@ -25,6 +25,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
@@ -48,6 +50,7 @@ public class DashboardAiPanel extends VerticalLayout {
     private final TextArea question = new TextArea(Messages.get("dashboard.ai.question"));
     private final VerticalLayout transcript = new VerticalLayout();
     private final Div statusArea = new Div();
+    private final Div starterSuggestions = new Div();
     private final Div suggestionsArea = new Div();
     private final Button askButton = new Button(Messages.get("dashboard.ai.ask"), VaadinIcon.PAPERPLANE.create());
     private final Span contextLabel = new Span();
@@ -58,6 +61,7 @@ public class DashboardAiPanel extends VerticalLayout {
     private AiPageContext currentContext;
     private String conversationId;
     private String lastAsked;
+    private boolean askInFlight;
 
     public DashboardAiPanel(AsyncRestClientGrowthService client, Supplier<AiPageContext> contextSupplier) {
         this.client = client;
@@ -122,11 +126,18 @@ public class DashboardAiPanel extends VerticalLayout {
         transcript.setWidthFull();
 
         statusArea.addClassName("dashboard-ai-status");
+        starterSuggestions.addClassNames("dashboard-ai-suggestions", "dashboard-ai-starters");
+        starterSuggestions.getElement().setAttribute("role", "group");
+        starterSuggestions.getElement().setAttribute("aria-label",
+                Messages.get("dashboard.ai.suggestionsAria"));
         suggestionsArea.addClassName("dashboard-ai-suggestions");
+        suggestionsArea.getElement().setAttribute("role", "group");
+        suggestionsArea.getElement().setAttribute("aria-label",
+                Messages.get("dashboard.ai.suggestionsAria"));
 
         updateContextLabel();
-        refreshSuggestions();
         showHint();
+        refreshSuggestions();
 
         askButton.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         askButton.addClickListener(event -> ask());
@@ -214,6 +225,7 @@ public class DashboardAiPanel extends VerticalLayout {
 
     public void close() {
         requestToken.incrementAndGet();
+        askInFlight = false;
         askButton.setEnabled(true);
         clearStatus();
         if (host != null) {
@@ -246,6 +258,7 @@ public class DashboardAiPanel extends VerticalLayout {
      */
     public void newConversation() {
         requestToken.incrementAndGet();
+        askInFlight = false;
         askButton.setEnabled(true);
         conversationId = null;
         lastAsked = null;
@@ -253,13 +266,14 @@ public class DashboardAiPanel extends VerticalLayout {
         clearStatus();
         question.clear();
         question.setInvalid(false);
-        refreshSuggestions();
         showHint();
+        refreshSuggestions();
     }
 
     private void applyContext(AiPageContext next) {
         if (!next.page().equals(currentContext.page())) {
             requestToken.incrementAndGet();
+            askInFlight = false;
             askButton.setEnabled(true);
             conversationId = null;
             lastAsked = null;
@@ -268,9 +282,9 @@ public class DashboardAiPanel extends VerticalLayout {
         }
         currentContext = next;
         updateContextLabel();
-        refreshSuggestions();
         if (messageCount() == 0) {
             showHint();
+            refreshSuggestions();
         }
     }
 
@@ -282,28 +296,90 @@ public class DashboardAiPanel extends VerticalLayout {
      */
     private int messageCount() {
         return (int) transcript.getChildren()
-                .filter(component -> component != statusArea)
+                .filter(component -> component != statusArea && component != starterSuggestions)
                 .count();
     }
 
     private void refreshSuggestions() {
-        suggestionsArea.removeAll();
-        for (String title : currentContext.suggestedQuestions()) {
-            if (title == null || title.isBlank()) {
-                continue;
+        if (messageCount() > 0) {
+            clearStarterSuggestions();
+            return;
+        }
+        renderSuggestions(currentContext.suggestedQuestions(),
+                "dashboard.ai.suggestionsTitle", starterSuggestions);
+        transcript.remove(starterSuggestions);
+        if (starterSuggestions.isVisible()) {
+            transcript.add(starterSuggestions);
+        }
+    }
+
+    private void showFollowUpSuggestions(AiChatResponse response) {
+        List<String> prompts = new ArrayList<>();
+        for (AiChatResponse.Insight insight : response.insights()) {
+            if (insight != null && insight.title() != null && !insight.title().isBlank()) {
+                prompts.add(Messages.get("dashboard.ai.followUpInsight", insight.title()));
             }
-            Button chip = new Button(title, event -> {
-                question.setValue(title);
+            if (prompts.size() == 2) {
+                break;
+            }
+        }
+        if (!response.evidence().isEmpty()) {
+            prompts.add(Messages.get("dashboard.ai.followUpEvidence"));
+        }
+        prompts.add(Messages.get("dashboard.ai.followUpNext"));
+        prompts.add(Messages.get("dashboard.ai.followUpDeeper"));
+        renderSuggestions(prompts, "dashboard.ai.followUpsTitle", suggestionsArea);
+    }
+
+    private void renderSuggestions(List<String> prompts, String titleKey, Div target) {
+        target.removeAll();
+        List<String> distinct = prompts.stream()
+                .filter(prompt -> prompt != null && !prompt.isBlank())
+                .distinct()
+                .limit(3)
+                .toList();
+        if (distinct.isEmpty()) {
+            target.setVisible(false);
+            return;
+        }
+
+        Span heading = new Span(Messages.get(titleKey));
+        heading.addClassName("dashboard-ai-suggestions-title");
+        target.add(heading);
+
+        for (String prompt : distinct) {
+            Button chip = new Button(prompt, VaadinIcon.SPARK_LINE.create(), event -> {
+                if (askInFlight) {
+                    return;
+                }
+                question.setValue(prompt);
+                question.focus();
                 ask();
             });
-            chip.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY_INLINE);
+            chip.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY);
             chip.addClassName("dashboard-ai-suggestion");
-            suggestionsArea.add(chip);
+            chip.setWidthFull();
+            chip.setTooltipText(prompt);
+            target.add(chip);
         }
-        suggestionsArea.setVisible(suggestionsArea.getComponentCount() > 0);
+        target.setVisible(true);
+    }
+
+    private void hideSuggestions() {
+        suggestionsArea.removeAll();
+        suggestionsArea.setVisible(false);
+    }
+
+    private void clearStarterSuggestions() {
+        starterSuggestions.removeAll();
+        starterSuggestions.setVisible(false);
+        transcript.remove(starterSuggestions);
     }
 
     private void ask() {
+        if (askInFlight) {
+            return;
+        }
         String message = question.getValue() == null ? "" : question.getValue().trim();
         if (message.isBlank()) {
             question.setInvalid(true);
@@ -318,9 +394,12 @@ public class DashboardAiPanel extends VerticalLayout {
         lastAsked = message;
         appendMessage(new Span(message), "dashboard-ai-message--user");
         question.clear();
+        clearStarterSuggestions();
+        hideSuggestions();
 
         UI ui = getUI().orElse(null);
         int token = requestToken.incrementAndGet();
+        askInFlight = true;
         askButton.setEnabled(false);
         showLoading();
 
@@ -329,6 +408,7 @@ public class DashboardAiPanel extends VerticalLayout {
                     if (token != requestToken.get()) {
                         return;
                     }
+                    askInFlight = false;
                     askButton.setEnabled(true);
                     showAnswer(response);
                 }),
@@ -336,6 +416,7 @@ public class DashboardAiPanel extends VerticalLayout {
                     if (token != requestToken.get()) {
                         return;
                     }
+                    askInFlight = false;
                     askButton.setEnabled(true);
                     showError(error);
                 }));
@@ -414,6 +495,7 @@ public class DashboardAiPanel extends VerticalLayout {
                 || !response.actions().isEmpty() || !response.missingData().isEmpty();
         if (!structured) {
             appendMessage(answerBody(response.answer()), "dashboard-ai-message--answer");
+            showFollowUpSuggestions(response);
             return;
         }
 
@@ -483,6 +565,7 @@ public class DashboardAiPanel extends VerticalLayout {
         }
 
         appendMessage(content, "dashboard-ai-message--answer");
+        showFollowUpSuggestions(response);
     }
 
     private Component answerBody(String text) {

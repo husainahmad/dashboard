@@ -3,14 +3,18 @@ package com.harmoni.menu.dashboard.layout.menu.promotion;
 import com.harmoni.menu.dashboard.dto.CategoryDto;
 import com.harmoni.menu.dashboard.dto.BrandDto;
 import com.harmoni.menu.dashboard.dto.ChainDto;
+import com.harmoni.menu.dashboard.dto.OrganizationTreeDto;
 import com.harmoni.menu.dashboard.dto.ProductDto;
 import com.harmoni.menu.dashboard.dto.PromotionDto;
+import com.harmoni.menu.dashboard.dto.PromotionRuleDto;
 import com.harmoni.menu.dashboard.dto.PromotionScheduleDto;
+import com.harmoni.menu.dashboard.dto.PromotionScopeDto;
 import com.harmoni.menu.dashboard.dto.PromotionSpecialPriceDto;
 import com.harmoni.menu.dashboard.dto.PromotionTargetDto;
 import com.harmoni.menu.dashboard.dto.StoreDto;
 import com.harmoni.menu.dashboard.dto.UserDto;
 import com.harmoni.menu.dashboard.layout.component.TabManager;
+import com.harmoni.menu.dashboard.layout.enums.PromotionRuleType;
 import com.harmoni.menu.dashboard.layout.enums.PromotionScopeType;
 import com.harmoni.menu.dashboard.layout.enums.PromotionStatus;
 import com.harmoni.menu.dashboard.layout.enums.PromotionTargetType;
@@ -1712,6 +1716,7 @@ public class PromotionForm extends FormLayout {
         }
 
         PromotionDto source = promotionDto;
+        applyServerState(source);
         if (PromotionType.SPECIAL_PRICE == source.getPromotionType()) {
             typeSelect.setItems(withSpecialPrice(SELECTABLE_TYPES));
         }
@@ -1729,6 +1734,67 @@ public class PromotionForm extends FormLayout {
             specialPrices.addAll(source.getSpecialPrices());
             specialPriceGrid.setItems(specialPrices);
         }
+    }
+
+    /**
+     * Fills the two form fields the menu service does not return on its own.
+     * <p>
+     * {@code active} and {@code discountValue} are dashboard-only conveniences. The
+     * menu payload carries the lifecycle state as {@code status} and the amount as a
+     * {@link PromotionRuleDto} inside {@code rules}, so without this mapping both
+     * fields restored empty: the checkout showed no discount and the Active checkbox
+     * was never ticked.
+     *
+     * @param source the promotion being edited
+     */
+    private static void applyServerState(PromotionDto source) {
+        if (source == null) {
+            return;
+        }
+        source.setActive(PromotionStatus.ACTIVE == source.getStatus());
+        source.setDiscountValue(discountRuleValue(source));
+    }
+
+    /**
+     * The amount held by the saved promotion's discount rule.
+     *
+     * <p>Only a percentage or fixed amount promotion carries one; a special price
+     * promotion gets its saving from the special price rows instead.</p>
+     *
+     * @param source the saved promotion
+     * @return the discount amount, or {@code null} when there is none
+     */
+    private static BigDecimal discountRuleValue(PromotionDto source) {
+        if (source == null || ObjectUtils.isEmpty(source.getRules())) {
+            return null;
+        }
+        PromotionRuleType wanted = discountRuleType(source.getPromotionType());
+        if (wanted == null) {
+            return null;
+        }
+        return source.getRules().stream()
+                .filter(Objects::nonNull)
+                .filter(rule -> rule.getRuleType() == wanted)
+                .map(PromotionRuleDto::getDiscountValue)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * The rule type that carries the discount for a promotion type.
+     *
+     * @param type the promotion type
+     * @return the matching rule type, or {@code null} for a type with no discount rule
+     */
+    private static PromotionRuleType discountRuleType(PromotionType type) {
+        if (type == PromotionType.PERCENTAGE) {
+            return PromotionRuleType.PERCENTAGE;
+        }
+        if (type == PromotionType.FIXED_AMOUNT) {
+            return PromotionRuleType.FIXED_AMOUNT;
+        }
+        return null;
     }
 
     private void restoreSchedules(PromotionDto source) {
@@ -1869,14 +1935,11 @@ public class PromotionForm extends FormLayout {
      * Restores the scope the promotion was saved with, and parks the organization it was
      * narrowed by.
      *
-     * <p>The scope is read off the promotion, not off its targets. It used to be taken
-     * from each target in turn, so a promotion saved without it on the rows came back as
-     * {@code ALL_STORES}, and one that had it came back only if every target agreed on
-     * the same value.</p>
-     *
-     * <p>The brand, chain and store ids are only parked, not put into the fields: the
-     * fields can hold a value that is one of their own options, and those are still being
-     * fetched. {@link #loadBrands()} and the callbacks behind it put them back.</p>
+     * <p>The scope comes from the promotion's {@code scopes} rows, which is what the menu
+     * service actually stores. The brand, chain and store ids are only parked, not put
+     * into the fields: the fields can hold a value that is one of their own options, and
+     * those are still being fetched. {@link #loadBrands()} and the callbacks behind it
+     * put them back.</p>
      *
      * @param source the saved promotion
      */
@@ -1890,15 +1953,19 @@ public class PromotionForm extends FormLayout {
     /**
      * The scope to show for a saved promotion.
      *
-     * <p>Falls back to the default for the two cases the field cannot show as saved: a
-     * promotion with no scope, and one saved as {@code ALL_STORES} before that scope was
-     * withdrawn from the selector.</p>
+     * <p>Reads the level off the saved scope rows, falling back to the legacy
+     * promotion-level field for payloads written before the rows were carried. Falls back
+     * to the default for a promotion with no scope, or one saved as {@code ALL_STORES} or
+     * {@code TENANT}, neither of which this editor offers.</p>
      *
      * @param source the saved promotion
      * @return the scope to restore
      */
     private static PromotionScopeType restorableScope(PromotionDto source) {
-        PromotionScopeType saved = source.getScope();
+        PromotionScopeType saved = scopeTypeOf(source);
+        if (saved == null) {
+            saved = source.getScope();
+        }
         if (saved == null || !SELECTABLE_SCOPES.contains(saved)) {
             return DEFAULT_SCOPE;
         }
@@ -1906,12 +1973,30 @@ public class PromotionForm extends FormLayout {
     }
 
     /**
+     * The level named by a promotion's first scope row.
+     *
+     * @param source the saved promotion
+     * @return the scope type, or {@code null} when it carries no rows
+     */
+    private static PromotionScopeType scopeTypeOf(PromotionDto source) {
+        if (source == null || ObjectUtils.isEmpty(source.getScopes())) {
+            return null;
+        }
+        for (PromotionScopeDto scope : source.getScopes()) {
+            if (scope != null && scope.getScopeType() != null) {
+                return scope.getScopeType();
+            }
+        }
+        return null;
+    }
+
+    /**
      * Remembers the organization a saved promotion was narrowed by.
      *
-     * <p>The ids ride on the target rows rather than on the promotion, and every row of a
-     * promotion carries the same ones. They are read off the first row that has them, so
-     * a promotion written elsewhere - which may have left some rows bare - still restores
-     * the narrowing it was saved with.</p>
+     * <p>The ids are read from the scope rows the menu service returns. Payloads written
+     * before those rows were carried put them on each target instead, so that layout is
+     * still read as a fallback. Every target of such a promotion carries the same ids,
+     * which is why the first one that has them wins.</p>
      *
      * @param source the saved promotion
      */
@@ -1919,6 +2004,47 @@ public class PromotionForm extends FormLayout {
         pendingBrandId = null;
         pendingChainId = null;
         pendingStoreIds.clear();
+        if (source == null) {
+            return;
+        }
+        pendingBrandId = source.getBrandId() == null ? null : source.getBrandId().longValue();
+        if (ObjectUtils.isNotEmpty(source.getScopes())) {
+            parkScopes(source.getScopes());
+            if (!pendingStoreIds.isEmpty()) {
+                resolveStoreScopeChain(source);
+            }
+            return;
+        }
+        parkTargets(source);
+    }
+
+    /**
+     * Reads the saved scope rows into the parked organization ids.
+     *
+     * @param scopes the saved scope rows
+     */
+    private void parkScopes(List<PromotionScopeDto> scopes) {
+        for (PromotionScopeDto scope : scopes) {
+            if (scope == null || scope.getScopeType() == null || scope.getScopeId() == null) {
+                continue;
+            }
+            switch (scope.getScopeType()) {
+                case BRAND -> pendingBrandId = scope.getScopeId();
+                case CHAIN -> pendingChainId = scope.getScopeId();
+                case STORE -> pendingStoreIds.add(scope.getScopeId());
+                case ALL_STORES, TENANT -> {
+                    // Not narrowed by an organization this editor manages.
+                }
+            }
+        }
+    }
+
+    /**
+     * Reads the legacy target-carried organization ids.
+     *
+     * @param source the saved promotion
+     */
+    private void parkTargets(PromotionDto source) {
         if (ObjectUtils.isEmpty(source.getTargets())) {
             return;
         }
@@ -1933,6 +2059,61 @@ public class PromotionForm extends FormLayout {
                                 .forEach(pendingStoreIds::add);
                     }
                 });
+    }
+
+    /**
+     * Finds the chain the saved stores belong to, so the cascade can select it.
+     *
+     * <p>A store only names its own id in the scope rows. Without its chain the store
+     * field has nothing to load, and the operator would open a store-scoped promotion
+     * to an empty selection that saving would then clear.</p>
+     *
+     * @param source the saved promotion
+     */
+    private void resolveStoreScopeChain(PromotionDto source) {
+        if (asyncRestClientOrganizationService == null) {
+            return;
+        }
+        asyncRestClientOrganizationService.getOrganizationTreeAsync(
+                tree -> UiUtil.safeAccess(ui, () -> {
+                    Long chainId = chainOfStores(tree, pendingStoreIds);
+                    if (chainId != null) {
+                        pendingChainId = chainId;
+                        loadChains();
+                    }
+                }),
+                error -> log.debug("Store scope chain unavailable for promotion {}",
+                        source.getId(), error));
+    }
+
+    /**
+     * The chain holding any of the given stores.
+     *
+     * @param tree  the organization tree
+     * @param storeIds the stores being restored
+     * @return the chain id, or {@code null} when none of the stores is still present
+     */
+    private static Long chainOfStores(OrganizationTreeDto tree, Set<Long> storeIds) {
+        if (tree == null || tree.getBrands() == null) {
+            return null;
+        }
+        for (OrganizationTreeDto.BrandNode brand : tree.getBrands()) {
+            if (brand == null || brand.getChains() == null) {
+                continue;
+            }
+            for (OrganizationTreeDto.ChainNode chain : brand.getChains()) {
+                if (chain == null || chain.getStores() == null) {
+                    continue;
+                }
+                for (OrganizationTreeDto.StoreNode store : chain.getStores()) {
+                    if (store != null && store.getId() != null
+                            && storeIds.contains(store.getId().longValue())) {
+                        return chain.getId() == null ? null : chain.getId().longValue();
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -2127,11 +2308,8 @@ public class PromotionForm extends FormLayout {
         binder.writeBeanIfValid(promotion);
 
         if (promotionDto != null) {
-            // The id identifies the row to replace, and the rules are owned by a
-            // separate endpoint the form does not edit, so both are carried over
-            // rather than resubmitted as null.
+            // The id identifies the row to replace.
             promotion.setId(promotionDto.getId());
-            promotion.setRules(promotionDto.getRules());
         }
 
         promotion.setBrandId(targetBrandId());
@@ -2145,11 +2323,13 @@ public class PromotionForm extends FormLayout {
         promotion.setPromotionType(typeSelect.getValue());
         promotion.setStatus(statusSelect.getValue());
         promotion.setDiscountValue(discountValueField.getValue());
+        promotion.setRules(buildRules(typeSelect.getValue(), discountValueField.getValue()));
         promotion.setActive(activeCheckbox.getValue());
         promotion.setStartTime(startTimePicker.getValue());
         promotion.setEndTime(endTimePicker.getValue());
         promotion.setApplyToType(applyToSelect.getValue());
         promotion.setScope(scopeSelect.getValue());
+        promotion.setScopes(buildScopes());
 
         List<PromotionScheduleDto> scheduleList = selectedDays.stream()
                 .map(day -> PromotionScheduleDto.builder()
@@ -2172,6 +2352,72 @@ public class PromotionForm extends FormLayout {
         }
 
         return promotion;
+    }
+
+    /**
+     * Builds the organizational scopes sent with the promotion.
+     *
+     * <p>The menu service stores one {@code promotion_scope} row per entity, so a
+     * promotion limited to several stores carries one {@code STORE} row per store.
+     * A brand or chain scope is a single row. {@code ALL_STORES} is no longer offered
+     * and contributes no rows, which the menu service reads as global.</p>
+     *
+     * @return the scope rows to submit, empty when nothing is narrowed
+     */
+    private List<PromotionScopeDto> buildScopes() {
+        PromotionScopeType scope = scopeSelect.getValue();
+        if (scope == null) {
+            return new ArrayList<>();
+        }
+        List<PromotionScopeDto> scopes = new ArrayList<>();
+        switch (scope) {
+            case BRAND -> addScope(scopes, PromotionScopeType.BRAND, selectedBrandId());
+            case CHAIN -> addScope(scopes, PromotionScopeType.CHAIN, selectedChainId());
+            case STORE -> selectedStoreIds()
+                    .forEach(storeId -> addScope(scopes, PromotionScopeType.STORE, storeId));
+            case ALL_STORES, TENANT -> {
+                // Not narrowed by an organization this editor manages.
+            }
+        }
+        return scopes;
+    }
+
+    private static void addScope(List<PromotionScopeDto> scopes, PromotionScopeType type, Long id) {
+        if (id != null) {
+            scopes.add(PromotionScopeDto.builder().scopeType(type).scopeId(id).build());
+        }
+    }
+
+    /**
+     * Builds the rules sent with the promotion, from the discount field.
+     *
+     * <p>The menu service prices from {@code rules}, not from the dashboard-only
+     * {@code discountValue}, so the amount the operator typed only reaches checkout
+     * if it is turned into a rule here. The guard and cap rules the form does not
+     * edit are carried over untouched, and the previous discount rule is replaced
+     * rather than appended so a promotion cannot end up with two competing amounts.</p>
+     *
+     * @param type          the promotion type, deciding which rule kind is emitted
+     * @param discountValue the amount the operator typed
+     * @return the rules to submit
+     */
+    private List<PromotionRuleDto> buildRules(PromotionType type, BigDecimal discountValue) {
+        List<PromotionRuleDto> rules = new ArrayList<>();
+        if (promotionDto != null && ObjectUtils.isNotEmpty(promotionDto.getRules())) {
+            promotionDto.getRules().stream()
+                    .filter(Objects::nonNull)
+                    .filter(rule -> rule.getRuleType() != PromotionRuleType.PERCENTAGE
+                            && rule.getRuleType() != PromotionRuleType.FIXED_AMOUNT)
+                    .forEach(rules::add);
+        }
+        PromotionRuleType ruleType = discountRuleType(type);
+        if (ruleType != null && discountValue != null && discountValue.signum() > 0) {
+            rules.add(PromotionRuleDto.builder()
+                    .ruleType(ruleType)
+                    .discountValue(discountValue)
+                    .build());
+        }
+        return rules;
     }
 
     /**

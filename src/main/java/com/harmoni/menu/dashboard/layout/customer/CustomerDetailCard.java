@@ -2,6 +2,8 @@ package com.harmoni.menu.dashboard.layout.customer;
 
 import com.harmoni.menu.dashboard.dto.CustomerDto;
 import com.harmoni.menu.dashboard.dto.CustomerTransactionDto;
+import com.harmoni.menu.dashboard.dto.LoyaltyProgressDto;
+import com.harmoni.menu.dashboard.dto.LoyaltyRewardDto;
 import com.harmoni.menu.dashboard.layout.util.UiUtil;
 import com.harmoni.menu.dashboard.util.Messages;
 import com.vaadin.flow.component.button.Button;
@@ -15,6 +17,8 @@ import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.tabs.Tab;
+import com.vaadin.flow.component.tabs.TabSheet;
 import org.apache.commons.lang3.ObjectUtils;
 
 import java.text.SimpleDateFormat;
@@ -33,6 +37,12 @@ public class CustomerDetailCard extends VerticalLayout {
     private final VerticalLayout empty = new VerticalLayout();
     private final VerticalLayout content = new VerticalLayout();
     private final VerticalLayout transactionBody = new VerticalLayout();
+    private final VerticalLayout loyaltyBody = new VerticalLayout();
+    private final TabSheet detailTabs = new TabSheet();
+    private final Tab transactionsTab = new Tab(Messages.get("customer.transactions.title"));
+    private final Tab loyaltyTab = new Tab(Messages.get("customer.loyalty.title"));
+    private List<LoyaltyProgressDto> loyaltyProgress = List.of();
+    private List<LoyaltyRewardDto> loyaltyRewards = List.of();
     private final Span transactionPageLabel = new Span();
     private final Button transactionPrevious = new Button(VaadinIcon.ARROW_LEFT.create());
     private final Button transactionNext = new Button(VaadinIcon.ARROW_RIGHT.create());
@@ -61,14 +71,44 @@ public class CustomerDetailCard extends VerticalLayout {
         content.setSizeFull();
         content.setVisible(false);
 
+        loyaltyBody.addClassName("customer-loyalty");
+        loyaltyBody.setPadding(false);
+        loyaltyBody.setSpacing(false);
+
         transactionBody.addClassName("customer-transactions");
         transactionBody.setPadding(false);
         transactionBody.setSpacing(false);
 
         configureTransactionPager();
+        configureDetailTabs();
 
         add(empty);
         setFlexGrow(1, empty);
+    }
+
+    /**
+     * Builds the tabbed lower half of the detail pane so the loyalty summary and
+     * the transaction history share one area instead of stacking and pushing the
+     * profile off the visible card. Transactions are selected first because that
+     * is what an operator most often opens a customer to inspect.
+     */
+    private void configureDetailTabs() {
+        detailTabs.addClassName("customer-detail-tabs");
+        detailTabs.setSizeFull();
+
+        VerticalLayout transactionsPane = new VerticalLayout(transactionBody, transactionFooter);
+        transactionsPane.setPadding(false);
+        transactionsPane.setSpacing(false);
+        transactionsPane.addClassName("customer-detail-tab-pane");
+
+        VerticalLayout loyaltyPane = new VerticalLayout(loyaltyBody);
+        loyaltyPane.setPadding(false);
+        loyaltyPane.setSpacing(false);
+        loyaltyPane.addClassName("customer-detail-tab-pane");
+
+        detailTabs.add(transactionsTab, transactionsPane);
+        detailTabs.add(loyaltyTab, loyaltyPane);
+        detailTabs.setSelectedTab(transactionsTab);
     }
 
     private void configureTransactionPager() {
@@ -124,6 +164,7 @@ public class CustomerDetailCard extends VerticalLayout {
         transactions = List.of();
         transactionsLoading = true;
         transactionsFailed = false;
+        detailTabs.setSelectedTab(transactionsTab);
         render();
     }
 
@@ -182,26 +223,123 @@ public class CustomerDetailCard extends VerticalLayout {
     }
 
     private void render() {
+        renderLoyalty();
+        renderTransactions();
         content.removeAll();
-        content.add(header(), info(), transactionsSection());
+        content.add(header(), info(), detailTabs);
+        content.setFlexGrow(1, detailTabs);
         content.setVisible(true);
         removeAll();
         add(content);
         setFlexGrow(1, content);
     }
 
-    private VerticalLayout transactionsSection() {
-        VerticalLayout section = new VerticalLayout();
-        section.addClassName("customer-transactions-section");
-        section.setPadding(false);
-        section.setSpacing(false);
+    private void renderLoyalty() {
+        loyaltyBody.removeAll();
+        if (loyaltyProgress.isEmpty() && loyaltyRewards.isEmpty()) {
+            Span empty = new Span(Messages.get("customer.loyalty.empty"));
+            empty.addClassName("customer-loyalty-empty");
+            loyaltyBody.add(empty);
+            return;
+        }
+        if (!loyaltyProgress.isEmpty()) {
+            loyaltyBody.add(loyaltySectionTitle(Messages.get("customer.loyalty.progressTitle")));
+            loyaltyProgress.forEach(row -> loyaltyBody.add(progressRow(row)));
+        }
+        if (!loyaltyRewards.isEmpty()) {
+            loyaltyBody.add(loyaltySectionTitle(Messages.get("customer.loyalty.vouchersTitle")));
+            loyaltyRewards.forEach(row -> loyaltyBody.add(voucherCard(row)));
+        }
+    }
 
-        H3 title = new H3(Messages.get("customer.transactions.title"));
-        title.addClassName("customer-transactions-title");
+    private H3 loyaltySectionTitle(String text) {
+        H3 title = new H3(text);
+        title.addClassName("customer-loyalty-section");
+        return title;
+    }
 
-        section.add(title, transactionBody, transactionFooter);
-        renderTransactions();
-        return section;
+    private Div progressRow(LoyaltyProgressDto row) {
+        Span name = new Span(row.getCampaignName() == null ? "-" : row.getCampaignName());
+        name.addClassName("loyalty-progress-name");
+
+        Span count = new Span(Messages.get("customer.loyalty.progress",
+                row.getPaidCount(), row.getThreshold()));
+        count.addClassName("loyalty-progress-count");
+
+        Div header = new Div(name, count);
+        header.addClassName("loyalty-progress-header");
+
+        int percent = row.getThreshold() <= 0 ? 0
+                : (int) Math.min(100, Math.round(row.getPaidCount() * 100.0 / row.getThreshold()));
+        Div track = new Div();
+        track.addClassName("loyalty-progress-track");
+        track.getElement().setAttribute("role", "progressbar");
+        track.getElement().setAttribute("aria-valuemin", "0");
+        track.getElement().setAttribute("aria-valuemax", String.valueOf(row.getThreshold()));
+        track.getElement().setAttribute("aria-valuenow", String.valueOf(row.getPaidCount()));
+        track.getElement().setAttribute("aria-label", row.getCampaignName() == null
+                ? Messages.get("customer.loyalty.title") : row.getCampaignName());
+        Div fill = new Div();
+        fill.addClassName("loyalty-progress-fill");
+        if (percent >= 100) {
+            fill.addClassName("loyalty-progress-fill--complete");
+        }
+        fill.getStyle().set("width", percent + "%");
+        track.add(fill);
+
+        Div progress = new Div(header, track);
+        progress.addClassName("loyalty-progress-row");
+
+        if (row.getLastRewardAt() != null) {
+            Span lastReward = new Span(Messages.get("customer.loyalty.lastReward",
+                    formatLoyaltyDate(row.getLastRewardAt())));
+            lastReward.addClassName("loyalty-progress-last");
+            progress.add(lastReward);
+        }
+        return progress;
+    }
+
+    private Div voucherCard(LoyaltyRewardDto row) {
+        Span code = new Span(row.getCode() == null || row.getCode().isBlank() ? "-" : row.getCode());
+        code.addClassName("loyalty-voucher-code");
+
+        Span status = new Span(LoyaltyCampaignRules.statusLabel(row.getStatus()));
+        status.addClassName("loyalty-status");
+        status.addClassName("loyalty-status-" + LoyaltyCampaignRules.statusKey(row.getStatus()));
+
+        Div header = new Div(code, status);
+        header.addClassName("loyalty-voucher-header");
+
+        Span campaign = new Span(row.getCampaignName() == null ? "-" : row.getCampaignName());
+        campaign.addClassName("loyalty-voucher-campaign");
+
+        Span value = new Span(LoyaltyCampaignRules.rewardText(
+                row.getDiscountType(), row.getDiscountValue()));
+        value.addClassName("loyalty-voucher-value");
+
+        Span expiry = new Span(row.getExpiresAt() == null
+                ? Messages.get("customer.loyalty.noExpiry")
+                : Messages.get("customer.loyalty.expires", formatLoyaltyDate(row.getExpiresAt())));
+        expiry.addClassName("loyalty-voucher-expiry");
+
+        Div card = new Div(header, campaign, value, expiry);
+        card.addClassName("loyalty-voucher");
+        return card;
+    }
+
+    private static String formatLoyaltyDate(java.time.Instant instant) {
+        return instant == null ? "-"
+                : new SimpleDateFormat("dd MMM yyyy").format(Date.from(instant));
+    }
+
+    public void setLoyaltyProgress(List<LoyaltyProgressDto> rows) {
+        this.loyaltyProgress = rows == null ? List.of() : rows;
+        renderLoyalty();
+    }
+
+    public void setLoyaltyRewards(List<LoyaltyRewardDto> rows) {
+        this.loyaltyRewards = rows == null ? List.of() : rows;
+        renderLoyalty();
     }
 
     private void renderTransactions() {

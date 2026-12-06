@@ -368,7 +368,7 @@ public class PromotionPreview extends Div {
             case BRAND -> BRAND_KEY;
             case CHAIN -> CHAIN_KEY;
             case STORE -> STORE_KEY;
-            case ALL_STORES -> null;
+            case ALL_STORES, TENANT -> null;
         };
     }
 

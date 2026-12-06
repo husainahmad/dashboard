@@ -4,6 +4,9 @@ import com.harmoni.menu.dashboard.configuration.CustomerProperties;
 import com.harmoni.menu.dashboard.dto.CustomerDto;
 import com.harmoni.menu.dashboard.dto.CustomerPageDto;
 import com.harmoni.menu.dashboard.dto.CustomerTransactionPageDto;
+import com.harmoni.menu.dashboard.dto.LoyaltyCampaignDto;
+import com.harmoni.menu.dashboard.dto.LoyaltyProgressDto;
+import com.harmoni.menu.dashboard.dto.LoyaltyRewardDto;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -113,6 +116,52 @@ public class AsyncRestClientCustomerService extends AsyncRestClientBase {
                                              Long customerId, Long beforeId, Integer limit) {
         makeAsyncRawRequestWithoutLogout(buildCustomerTransactionsUri(customerId, beforeId, limit),
                 CustomerTransactionPageDto.class, callback, errorCallback);
+    }
+
+
+    /**
+     * Fetches a customer's loyalty progress from the customer service.
+     */
+    public void getLoyaltyProgressAsync(AsyncRestCallback<LoyaltyProgressDto[]> callback,
+                                        AsyncRestCallback<Throwable> errorCallback, Long customerId,
+                                        Integer brandId) {
+        UriComponentsBuilder builder = UriComponentsBuilder
+                .fromUriString(String.format(customerProperties.getUrl().getLoyaltyProgress(), customerId));
+        if (brandId != null) {
+            builder.queryParam("brandId", brandId);
+        }
+        makeAsyncRawRequestWithoutLogout(builder.toUriString(), LoyaltyProgressDto[].class,
+                callback, errorCallback);
+    }
+
+    /**
+     * Fetches a customer's available loyalty vouchers.
+     */
+    public void getLoyaltyRewardsAsync(AsyncRestCallback<LoyaltyRewardDto[]> callback,
+                                       AsyncRestCallback<Throwable> errorCallback, Long customerId,
+                                       Integer brandId) {
+        UriComponentsBuilder builder = UriComponentsBuilder
+                .fromUriString(String.format(customerProperties.getUrl().getLoyaltyRewards(), customerId));
+        if (brandId != null) {
+            builder.queryParam("brandId", brandId);
+        }
+        makeAsyncRawRequestWithoutLogout(builder.toUriString(), LoyaltyRewardDto[].class,
+                callback, errorCallback);
+    }
+
+    /**
+     * Fetches the loyalty campaigns of a brand.
+     */
+    public void getLoyaltyCampaignsAsync(AsyncRestCallback<LoyaltyCampaignDto[]> callback,
+                                         AsyncRestCallback<Throwable> errorCallback, Integer brandId) {
+        UriComponentsBuilder builder = UriComponentsBuilder
+                .fromUriString(customerProperties.getUrl().getLoyaltyCampaigns());
+        if (brandId != null) {
+            builder.queryParam("brandId", brandId);
+        }
+        builder.queryParam("limit", 50);
+        makeAsyncRawRequestWithoutLogout(builder.toUriString(), LoyaltyCampaignDto[].class,
+                callback, errorCallback);
     }
 
     /**

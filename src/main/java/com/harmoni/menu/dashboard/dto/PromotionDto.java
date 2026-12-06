@@ -86,6 +86,9 @@ public class PromotionDto {
 
     private List<PromotionTargetDto> targets;
 
+    /** The organizational scopes the promotion is limited to. */
+    private List<PromotionScopeDto> scopes;
+
     /** The constraints a basket must satisfy. */
 
     private List<PromotionRuleDto> rules;

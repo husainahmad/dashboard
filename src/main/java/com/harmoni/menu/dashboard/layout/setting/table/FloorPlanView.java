@@ -415,10 +415,6 @@ public class FloorPlanView extends VerticalLayout implements BroadcastMessageSer
     }
 
     private void addDecorations() {
-        Div kitchen = new Div(new Span(Messages.get("label.kitchen")));
-        kitchen.addClassName("floor-plan-kitchen");
-        canvas.add(kitchen);
-
         Div entrance = new Div(new Span("\u25BC " + Messages.get("label.entrance")));
         entrance.addClassName("floor-plan-entrance");
         canvas.add(entrance);

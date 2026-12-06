@@ -246,8 +246,8 @@ vaadin-app-layout:not([ai-drawer-open]) .dashboard-ai-shell > .dashboard-ai-pane
     display:
         flex;
 
-    flex-wrap:
-        wrap;
+    flex-direction:
+        column;
 
     gap:
         var(--lumo-space-xs);
@@ -260,8 +260,93 @@ vaadin-app-layout:not([ai-drawer-open]) .dashboard-ai-shell > .dashboard-ai-pane
     display: none;
 }
 
-.dashboard-ai-suggestion {
-    margin: 0;
+.dashboard-ai-suggestions-title {
+
+    color:
+        var(--app-text-muted);
+
+    font-size:
+        var(--lumo-font-size-xs);
+
+    font-weight:
+        700;
+
+    letter-spacing:
+        0.04em;
+
+    text-transform:
+        uppercase;
+}
+
+.dashboard-ai-panel .dashboard-ai-suggestion {
+
+    justify-content:
+        flex-start;
+
+    width:
+        100%;
+
+    margin:
+        0;
+
+    padding:
+        var(--lumo-space-s)
+        var(--lumo-space-m);
+
+    border:
+        1px solid var(--app-border);
+
+    border-radius:
+        var(--lumo-border-radius-m);
+
+    background:
+        var(--app-bg);
+
+    color:
+        var(--app-text);
+
+    font-weight:
+        500;
+
+    line-height:
+        1.35;
+
+    text-align:
+        left;
+
+    white-space:
+        normal;
+
+    transition:
+        border-color 150ms ease,
+        background 150ms ease;
+}
+
+.dashboard-ai-panel .dashboard-ai-suggestion:hover {
+
+    border-color:
+        var(--lumo-primary-color-50pct);
+
+    background:
+        var(--lumo-primary-color-10pct);
+}
+
+.dashboard-ai-panel .dashboard-ai-suggestion:focus-visible {
+
+    outline:
+        2px solid var(--lumo-primary-color-50pct);
+
+    outline-offset:
+        1px;
+}
+
+.dashboard-ai-panel .dashboard-ai-suggestion vaadin-icon {
+
+    flex:
+        0 0 auto;
+
+    color:
+        var(--lumo-primary-color);
 }
 
 .dashboard-ai-status {

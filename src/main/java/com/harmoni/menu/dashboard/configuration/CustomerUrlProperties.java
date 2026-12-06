@@ -27,4 +27,12 @@ public class CustomerUrlProperties implements Serializable {
     private String customersById = DEFAULT_BASE_URL + "/%d";
 
     private String customerTransactions = DEFAULT_BASE_URL + "/%d/transactions";
+
+    private String loyaltyCampaigns = "http://localhost:8080/api/v1/campaigns/loyalty";
+
+    private String loyaltyCampaignActivate = "http://localhost:8080/api/v1/campaigns/%d/activate";
+
+    private String loyaltyProgress = "http://localhost:8080/api/v1/growth/loyalty/%d/progress";
+
+    private String loyaltyRewards = "http://localhost:8080/api/v1/growth/loyalty/%d/rewards";
 }

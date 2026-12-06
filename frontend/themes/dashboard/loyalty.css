@@ -1,0 +1,101 @@
+/* ---------- Loyalty campaign page ---------- */
+
+.loyalty-toolbar {
+    gap: var(--lumo-space-s);
+}
+
+.loyalty-count {
+    margin-left: auto;
+    color: var(--app-text-muted);
+    font-size: var(--lumo-font-size-s);
+    white-space: nowrap;
+}
+
+.loyalty-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: var(--lumo-font-size-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--app-text-muted);
+}
+
+.loyalty-reward {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: rgba(5, 150, 105, 0.12);
+    color: var(--app-brand-strong);
+    font-size: var(--lumo-font-size-xs);
+    font-weight: 700;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+
+/* A quiet status accent on the row, matching the promotion table. */
+vaadin-grid::part(loyalty-row-active) {
+    box-shadow: inset 3px 0 0 var(--lumo-success-color);
+}
+
+vaadin-grid::part(loyalty-row-scheduled) {
+    box-shadow: inset 3px 0 0 var(--lumo-primary-color);
+}
+
+vaadin-grid::part(loyalty-row-draft) {
+    box-shadow: inset 3px 0 0 var(--lumo-contrast-30pct);
+}
+
+vaadin-grid::part(loyalty-row-paused) {
+    box-shadow: inset 3px 0 0 #d97706;
+}
+
+vaadin-grid::part(loyalty-row-expired),
+vaadin-grid::part(loyalty-row-cancelled) {
+    box-shadow: inset 3px 0 0 var(--lumo-error-color);
+}
+
+/* ---------- Status pills (page, dialog and customer tab) ---------- */
+
+.loyalty-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--lumo-contrast-5pct);
+    color: var(--app-text-secondary);
+    font-size: var(--lumo-font-size-xs);
+    font-weight: 600;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+
+.loyalty-status-active {
+    background: var(--lumo-success-color-10pct);
+    color: var(--lumo-success-text-color);
+}
+
+.loyalty-status-scheduled {
+    background: var(--lumo-primary-color-10pct);
+    color: var(--lumo-primary-text-color);
+}
+
+.loyalty-status-paused {
+    background: rgba(245, 158, 11, 0.14);
+    color: #b45309;
+}
+
+.loyalty-status-expired,
+.loyalty-status-cancelled {
+    background: var(--lumo-error-color-10pct);
+    color: var(--lumo-error-text-color);
+}
+
+/* ---------- Create dialog ---------- */
+
+.loyalty-form-section {
+    margin: 0;
+    color: var(--app-text);
+    font-size: var(--lumo-font-size-m);
+    font-weight: 700;
+}

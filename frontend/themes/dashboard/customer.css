@@ -344,3 +344,132 @@
     font-size: var(--lumo-font-size-s);
     color: var(--app-text-muted);
 }
+
+/* ---------- Detail tabs ---------- */
+
+.customer-detail-tabs {
+    margin-top: var(--lumo-space-m);
+    padding-top: var(--lumo-space-s);
+    border-top: 1px solid var(--app-border);
+}
+
+.customer-detail-tabs vaadin-tab {
+    font-size: var(--lumo-font-size-s);
+    font-weight: 600;
+}
+
+.customer-detail-tab-pane {
+    box-sizing: border-box;
+    width: 100%;
+    overflow-y: auto;
+}
+
+.customer-loyalty {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lumo-space-m);
+    padding: var(--lumo-space-s) 0;
+}
+
+.customer-loyalty-empty {
+    padding: var(--lumo-space-m) 0;
+    color: var(--app-text-muted);
+    font-size: var(--lumo-font-size-s);
+}
+
+.customer-loyalty-section {
+    margin: 0;
+    color: var(--app-text-muted);
+    font-size: var(--lumo-font-size-s);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.loyalty-progress-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.loyalty-progress-header {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--lumo-space-s);
+    font-size: var(--lumo-font-size-s);
+}
+
+.loyalty-progress-name {
+    color: var(--app-text);
+    font-weight: 600;
+}
+
+.loyalty-progress-count {
+    color: var(--app-text-muted);
+    white-space: nowrap;
+}
+
+.loyalty-progress-track {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--lumo-contrast-10pct);
+    overflow: hidden;
+}
+
+.loyalty-progress-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--lumo-primary-color);
+    transition: width 0.2s ease;
+}
+
+.loyalty-progress-fill--complete {
+    background: var(--lumo-success-color);
+}
+
+.loyalty-progress-last {
+    color: var(--app-text-muted);
+    font-size: var(--lumo-font-size-xs);
+}
+
+.loyalty-voucher {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: var(--lumo-space-s) var(--lumo-space-m);
+    border: 1px solid var(--app-border);
+    border-radius: var(--lumo-border-radius-m);
+    background: var(--lumo-base-color);
+}
+
+.loyalty-voucher-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--lumo-space-s);
+}
+
+.loyalty-voucher-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: var(--lumo-font-size-s);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--app-text);
+}
+
+.loyalty-voucher-campaign {
+    color: var(--app-text-secondary);
+    font-size: var(--lumo-font-size-s);
+}
+
+.loyalty-voucher-value {
+    color: var(--app-brand-strong);
+    font-size: var(--lumo-font-size-m);
+    font-weight: 700;
+}
+
+.loyalty-voucher-expiry {
+    color: var(--app-text-muted);
+    font-size: var(--lumo-font-size-xs);
+}

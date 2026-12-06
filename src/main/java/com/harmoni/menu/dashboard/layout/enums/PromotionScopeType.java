@@ -20,6 +20,8 @@ import lombok.Getter;
 public enum PromotionScopeType {
     /** Applies to all stores. */
     ALL_STORES("All Stores", "allStores"),
+    /** Applies to a whole tenant; not offered by this editor but returned by the service. */
+    TENANT("Tenant", "tenant"),
     /** Applies to a specific brand. */
     BRAND("Brand", "brand"),
     /** Applies to a specific chain. */
@@ -51,7 +53,7 @@ public enum PromotionScopeType {
      */
     public boolean narrowsTo(PromotionScopeType level) {
         return switch (this) {
-            case ALL_STORES -> false;
+            case ALL_STORES, TENANT -> false;
             case BRAND -> level == BRAND;
             case CHAIN -> level == BRAND || level == CHAIN;
             case STORE -> true;

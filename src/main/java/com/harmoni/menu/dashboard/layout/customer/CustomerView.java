@@ -3,6 +3,8 @@ package com.harmoni.menu.dashboard.layout.customer;
 import com.harmoni.menu.dashboard.dto.BrandDto;
 import com.harmoni.menu.dashboard.dto.CustomerDto;
 import com.harmoni.menu.dashboard.dto.CustomerPageDto;
+import com.harmoni.menu.dashboard.dto.LoyaltyProgressDto;
+import com.harmoni.menu.dashboard.dto.LoyaltyRewardDto;
 import com.harmoni.menu.dashboard.layout.ai.AiContextProvider;
 import com.harmoni.menu.dashboard.layout.ai.AiPageContext;
 import com.harmoni.menu.dashboard.layout.component.PageHeader;
@@ -250,6 +252,33 @@ public class CustomerView extends VerticalLayout implements AiContextProvider {
         detailCard.show(customer);
         resetTransactionPaging();
         loadTransactions(customer);
+        loadLoyalty(customer);
+    }
+
+    private void loadLoyalty(CustomerDto customer) {
+        if (customer == null || customer.getId() == null) {
+            detailCard.setLoyaltyProgress(List.of());
+            detailCard.setLoyaltyRewards(List.of());
+            return;
+        }
+        Long customerId = customer.getId();
+        Integer brandId = brandBox.getValue() == null ? null : brandBox.getValue().getId();
+        asyncRestClientCustomerService.getLoyaltyProgressAsync(
+                rows -> UiUtil.safeAccess(getUI().orElse(null), () -> {
+                    if (isSelected(customerId)) {
+                        detailCard.setLoyaltyProgress(rows == null ? List.of() : List.of(rows));
+                    }
+                }),
+                error -> { },
+                customerId, brandId);
+        asyncRestClientCustomerService.getLoyaltyRewardsAsync(
+                rows -> UiUtil.safeAccess(getUI().orElse(null), () -> {
+                    if (isSelected(customerId)) {
+                        detailCard.setLoyaltyRewards(rows == null ? List.of() : List.of(rows));
+                    }
+                }),
+                error -> { },
+                customerId, brandId);
     }
 
     private void resetTransactionPaging() {

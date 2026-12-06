@@ -50,6 +50,18 @@ public final class ActionPermissions {
     }
 
     /**
+     * Whether the user may create or edit customer growth records such as
+     * loyalty campaigns.
+     *
+     * @param authorizationService the signed-in user's authorities
+     * @return {@code true} when customer editing is allowed
+     */
+    public static boolean canEditCustomer(AuthorizationService authorizationService) {
+        return authorizationService.hasAnyPermission(
+                Permissions.CUSTOMER_WRITE, Permissions.RBAC_MANAGE);
+    }
+
+    /**
      * Whether the user may create or edit organization and tier records.
      *
      * @param authorizationService the signed-in user's authorities

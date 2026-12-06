@@ -2,6 +2,7 @@ package com.harmoni.menu.dashboard.layout.navigation;
 
 import com.harmoni.menu.dashboard.layout.DashboardView;
 import com.harmoni.menu.dashboard.layout.customer.CustomerLayout;
+import com.harmoni.menu.dashboard.layout.customer.LoyaltyLayout;
 import com.harmoni.menu.dashboard.layout.menu.customization.CustomizationLayout;
 import com.harmoni.menu.dashboard.layout.menu.product.ProductLayout;
 import com.harmoni.menu.dashboard.layout.organization.OrganizationLayout;
@@ -65,6 +66,7 @@ public class SideNavMenu extends Div {
 
         SideNav sideNavCustomerGrowth = group("nav.customerGrowth");
         addIfPermitted(sideNavCustomerGrowth, "nav.customerList", CustomerLayout.class, VaadinIcon.USERS.create());
+        addIfPermitted(sideNavCustomerGrowth, "nav.loyalty", LoyaltyLayout.class, VaadinIcon.GIFT.create());
 
         SideNav sideNavOperations = group("nav.operations");
         addIfPermitted(sideNavOperations, "nav.kitchen", KitchenLayout.class, VaadinIcon.PRINT.create());
