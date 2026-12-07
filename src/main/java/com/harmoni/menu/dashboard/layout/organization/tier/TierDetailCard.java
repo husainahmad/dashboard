@@ -2,6 +2,7 @@ package com.harmoni.menu.dashboard.layout.organization.tier;
 
 import com.harmoni.menu.dashboard.dto.TierDto;
 import com.harmoni.menu.dashboard.dto.TierTypeDto;
+import com.harmoni.menu.dashboard.layout.component.UnsavedChangesAware;
 import com.harmoni.menu.dashboard.service.data.rest.AsyncRestClientMenuService;
 import com.harmoni.menu.dashboard.service.data.rest.AsyncRestClientOrganizationService;
 import com.harmoni.menu.dashboard.service.data.rest.RestClientMenuService;
@@ -23,7 +24,7 @@ import java.util.Map;
  * Right-hand card of the Tier page: the selected tier and the settings panel
  * that matches its type.
  */
-public class TierDetailCard extends VerticalLayout {
+public class TierDetailCard extends VerticalLayout implements UnsavedChangesAware {
 
     private final AsyncRestClientMenuService asyncRestClientMenuService;
     private final RestClientMenuService restClientMenuService;
@@ -40,6 +41,7 @@ public class TierDetailCard extends VerticalLayout {
     private TierPanel activePanel;
     private TierRow currentRow;
     private Map<Integer, List<String>> currentStoreNames;
+    private boolean dirty;
 
     public TierDetailCard(AsyncRestClientMenuService asyncRestClientMenuService,
                           RestClientMenuService restClientMenuService,
@@ -161,10 +163,16 @@ public class TierDetailCard extends VerticalLayout {
         };
     }
 
+    @Override
+    public boolean hasUnsavedChanges() {
+        return dirty;
+    }
+
     private void setDirty(boolean dirty) {
         if (!canEdit) {
             return;
         }
+        this.dirty = dirty;
         saveButton.setEnabled(dirty);
         dirtyLabel.setVisible(dirty);
     }

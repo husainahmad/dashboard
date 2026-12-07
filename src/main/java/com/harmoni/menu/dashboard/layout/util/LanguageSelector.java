@@ -2,11 +2,11 @@ package com.harmoni.menu.dashboard.layout.util;
 
 import com.harmoni.menu.dashboard.util.Messages;
 import com.harmoni.menu.dashboard.util.VaadinSessionUtil;
-import com.harmoni.menu.dashboard.layout.util.Css;
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.contextmenu.ContextMenu;
 import com.vaadin.flow.component.contextmenu.MenuItem;
 import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.component.menubar.MenuBar;
 
 import java.util.Locale;
 
@@ -36,23 +36,21 @@ public final class LanguageSelector {
     }
 
     /**
-     * Creates the language menu bar, marking the active language as checked.
+     * Creates the language control, marking the active language as checked.
      *
-     * @return the configured menu bar
+     * @return the configured button with its dropdown
      */
-    public static MenuBar create() {
-        MenuBar menuBar = new MenuBar();
-        menuBar.setThemeName(Css.TERTIARY_INLINE);
-        MenuItem languageItem = menuBar.addItem(VaadinIcon.GLOBE.create());
-        languageItem.setAriaLabel(Messages.get("nav.language"));
+    public static Button create() {
+        Button button = HeaderControls.iconButton(VaadinIcon.GLOBE, Messages.get("nav.language"));
+        ContextMenu menu = HeaderControls.menu(button);
 
         for (Locale locale : SUPPORTED) {
-            MenuItem option = languageItem.getSubMenu().addItem(label(locale),
+            MenuItem option = menu.addItem(label(locale),
                     event -> select(UI.getCurrent(), locale));
             option.setCheckable(true);
             option.setChecked(isActive(locale));
         }
-        return menuBar;
+        return button;
     }
 
     /**

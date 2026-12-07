@@ -50,6 +50,17 @@ public final class ActionPermissions {
     }
 
     /**
+     * Whether the user may adjust stock or change inventory tracking.
+     *
+     * @param authorizationService the signed-in user's authorities
+     * @return {@code true} when inventory editing is allowed
+     */
+    public static boolean canEditInventory(AuthorizationService authorizationService) {
+        return authorizationService.hasAnyPermission(
+                Permissions.INVENTORY_WRITE, Permissions.CATALOG_WRITE, Permissions.RBAC_MANAGE);
+    }
+
+    /**
      * Whether the user may create or edit customer growth records such as
      * loyalty campaigns.
      *

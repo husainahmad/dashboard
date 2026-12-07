@@ -30,6 +30,11 @@ public class UrlProperties implements Serializable {
     private String chainByBrand;
     private String organizationTree;
     private String imageUpload;
+    private String inventory;
+    private String inventoryMovements;
+    private String inventoryAdjust;
+    private String inventoryTracking;
+    private String inventoryOversellPolicy;
     private String tier;
     private String product;
     private String service;

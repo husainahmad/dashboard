@@ -67,6 +67,23 @@ body[theme~="dark"] {
     --app-shadow-hover:
         0 3px 8px rgba(0, 0, 0, 0.35),
         0 12px 30px rgba(0, 0, 0, 0.40);
+
+    /* Status tints: dark translucent fills with a light foreground, so the
+     * badges stay legible on the dark surface instead of glowing pastel. */
+    --app-status-success-bg: rgba(34, 197, 94, 0.16);
+    --app-status-success-fg: #4ade80;
+    --app-status-warning-bg: rgba(245, 158, 11, 0.18);
+    --app-status-warning-fg: #fbbf24;
+    --app-status-info-bg: rgba(59, 130, 246, 0.18);
+    --app-status-info-fg: #93c5fd;
+    --app-status-danger-bg: rgba(239, 68, 68, 0.18);
+    --app-status-danger-fg: #fb7185;
+
+    --app-accent-violet-bg: rgba(139, 92, 246, 0.22);
+    --app-accent-violet-fg: #c4b5fd;
+    --app-accent-teal-bg: rgba(20, 184, 166, 0.22);
+    --app-accent-teal-fg: #5eead4;
+    --app-accent-amber: #fbbf24;
 }
 
 

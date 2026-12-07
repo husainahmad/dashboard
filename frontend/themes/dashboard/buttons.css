@@ -43,6 +43,30 @@ vaadin-button[theme~="primary"]:hover {
         brightness(1.03);
 }
 
+/*
+ * Disabled primary. The gradient is declared unconditionally above, so without
+ * this rule a disabled primary (the login button while signing in, a save
+ * button with an invalid form) keeps its full colour and still reads as
+ * clickable. Replace it with a flat muted surface and drop the shadow.
+ */
+vaadin-button[theme~="primary"]:disabled {
+
+    background:
+        var(--lumo-contrast-10pct);
+
+    color:
+        var(--lumo-disabled-text-color);
+
+    box-shadow:
+        none;
+
+    filter:
+        none;
+
+    cursor:
+        default;
+}
+
 
 /* ---------- Tertiary ---------- */
 

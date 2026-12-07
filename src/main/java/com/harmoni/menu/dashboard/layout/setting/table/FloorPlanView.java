@@ -16,7 +16,6 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
-import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
@@ -160,12 +159,14 @@ public class FloorPlanView extends VerticalLayout implements BroadcastMessageSer
 
         floorEditButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ICON);
         floorEditButton.setTooltipText(Messages.get("action.editFloorInPlan"));
+        floorEditButton.setAriaLabel(Messages.get("action.editFloorInPlan"));
         floorEditButton.setEnabled(false);
         floorEditButton.addClickListener(event -> editSelectedFloor());
 
         floorDeleteButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ICON,
                 ButtonVariant.LUMO_ERROR);
         floorDeleteButton.setTooltipText(Messages.get("action.deleteFloorInPlan"));
+        floorDeleteButton.setAriaLabel(Messages.get("action.deleteFloorInPlan"));
         floorDeleteButton.setEnabled(false);
         floorDeleteButton.addClickListener(event -> deleteSelectedFloor());
 
@@ -600,20 +601,16 @@ public class FloorPlanView extends VerticalLayout implements BroadcastMessageSer
         if (selectedTable == null) {
             return;
         }
-        ConfirmDialog dialog = new ConfirmDialog();
-        dialog.setHeader(Messages.get(Messages.Keys.DIALOG_CONFIRM_TITLE));
-        dialog.setText(Messages.get("dialog.confirmDeleteTable", selectedTable.getName()));
-        dialog.setCancelable(true);
-        dialog.addConfirmListener(event -> restClientSettingService.deleteTable(selectedTable)
-                .subscribe(response -> {
-                    broadcastMessage(BroadcastMessage.TABLE_DELETED_SUCCESS, response);
-                    UiUtil.safeAccess(getUI().orElse(null), () -> {
-                        UiUtil.success(Messages.get("notification.table.deleted"));
-                        loadTables();
-                    });
-                }, error -> UiUtil.safeAccess(getUI().orElse(null), () ->
-                        UiUtil.error(Messages.get("notification.table.deleteFailed")))));
-        dialog.open();
+        UiUtil.confirmDelete(Messages.get("dialog.confirmDeleteTable", selectedTable.getName()),
+                () -> restClientSettingService.deleteTable(selectedTable)
+                        .subscribe(response -> {
+                            broadcastMessage(BroadcastMessage.TABLE_DELETED_SUCCESS, response);
+                            UiUtil.safeAccess(getUI().orElse(null), () -> {
+                                UiUtil.success(Messages.get("notification.table.deleted"));
+                                loadTables();
+                            });
+                        }, error -> UiUtil.safeAccess(getUI().orElse(null), () ->
+                                UiUtil.error(Messages.get("notification.table.deleteFailed")))));
     }
 
     private void addFloor() {
@@ -674,21 +671,17 @@ public class FloorPlanView extends VerticalLayout implements BroadcastMessageSer
             UiUtil.error(Messages.get("validation.floor.required"));
             return;
         }
-        ConfirmDialog dialog = new ConfirmDialog();
-        dialog.setHeader(Messages.get(Messages.Keys.DIALOG_CONFIRM_TITLE));
-        dialog.setText(Messages.get("dialog.confirmDeleteFloor", target.getName()));
-        dialog.setCancelable(true);
-        dialog.addConfirmListener(event -> restClientSettingService.deleteFloor(target)
-                .subscribe(response -> {
-                    broadcastMessage(BroadcastMessage.FLOOR_DELETED_SUCCESS, response);
-                    UiUtil.safeAccess(getUI().orElse(null), () -> {
-                        UiUtil.success(Messages.get("notification.floor.deleted"));
-                        selectedFloor = null;
-                        filterBar.reloadFloors();
-                    });
-                }, error -> UiUtil.safeAccess(getUI().orElse(null), () ->
-                        UiUtil.error(Messages.get("notification.floor.deleteHasTables")))));
-        dialog.open();
+        UiUtil.confirmDelete(Messages.get("dialog.confirmDeleteFloor", target.getName()),
+                () -> restClientSettingService.deleteFloor(target)
+                        .subscribe(response -> {
+                            broadcastMessage(BroadcastMessage.FLOOR_DELETED_SUCCESS, response);
+                            UiUtil.safeAccess(getUI().orElse(null), () -> {
+                                UiUtil.success(Messages.get("notification.floor.deleted"));
+                                selectedFloor = null;
+                                filterBar.reloadFloors();
+                            });
+                        }, error -> UiUtil.safeAccess(getUI().orElse(null), () ->
+                                UiUtil.error(Messages.get("notification.floor.deleteHasTables")))));
     }
 
     private void saveLayout() {

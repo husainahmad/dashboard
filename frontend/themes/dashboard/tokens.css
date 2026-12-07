@@ -56,6 +56,33 @@
 
     --app-accent: #f59e0b;
 
+    /* ---------- Semantic status ----------
+     *
+     * One source for the success / warning / info / danger tints used by the
+     * status badges, inventory pills and dashboard chips. Each pair is a
+     * background and a foreground that stay legible together; the dark theme
+     * re-declares them in color-schemes.css so a pill never keeps a light
+     * pastel fill on the dark surface.
+     */
+
+    --app-status-success-bg: #dcfce7;
+    --app-status-success-fg: #166534;
+    --app-status-warning-bg: #fef3c7;
+    --app-status-warning-fg: #92400e;
+    --app-status-info-bg: #dbeafe;
+    --app-status-info-fg: #1d4ed8;
+    --app-status-danger-bg: #fee2e2;
+    --app-status-danger-fg: #991b1b;
+
+    /* Decorative accents that are not a status fill but still need a dark
+     * counterpart: the violet add-on pill, the teal backorder pill and the
+     * dashboard attention dot. */
+    --app-accent-violet-bg: rgba(139, 92, 246, 0.14);
+    --app-accent-violet-fg: #6d28d9;
+    --app-accent-teal-bg: rgba(20, 184, 166, 0.14);
+    --app-accent-teal-fg: #0f766e;
+    --app-accent-amber: #f59e0b;
+
     /* ---------- Light Theme ---------- */
 
     --app-bg: #f5f7fa;

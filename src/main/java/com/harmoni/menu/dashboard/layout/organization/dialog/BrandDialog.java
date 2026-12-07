@@ -90,6 +90,7 @@ public class BrandDialog extends Dialog {
         form.add(menuMode, 2);
         form.add(sourceBrandBox, 2);
         add(form);
+        UiUtil.focusOnOpen(this, nameField);
 
         Button cancel = new Button(Messages.get("action.cancel"), event -> close());
         cancel.addThemeVariants(ButtonVariant.LUMO_TERTIARY);

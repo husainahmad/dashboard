@@ -9,9 +9,11 @@ import com.harmoni.menu.dashboard.event.BroadcastMessageService;
 import com.harmoni.menu.dashboard.layout.ai.AiContextProvider;
 import com.harmoni.menu.dashboard.layout.ai.AiPageContext;
 import com.harmoni.menu.dashboard.layout.component.DashboardAiPanel;
+import com.harmoni.menu.dashboard.layout.component.UnsavedChangesAware;
 import com.harmoni.menu.dashboard.layout.navigation.SideNavMenu;
 import com.harmoni.menu.dashboard.layout.security.AccessDeniedView;
 import com.harmoni.menu.dashboard.layout.security.RequiresPermission;
+import com.harmoni.menu.dashboard.layout.util.HeaderControls;
 import com.harmoni.menu.dashboard.layout.util.LanguageSelector;
 import com.harmoni.menu.dashboard.layout.util.ThemeUtil;
 import com.harmoni.menu.dashboard.layout.util.UiUtil;
@@ -36,19 +38,19 @@ import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
-import com.vaadin.flow.component.menubar.MenuBar;
-import com.vaadin.flow.component.contextmenu.MenuItem;
+import com.vaadin.flow.component.contextmenu.ContextMenu;
 import com.vaadin.flow.component.HasElement;
 import com.vaadin.flow.router.AfterNavigationEvent;
 import com.vaadin.flow.router.AfterNavigationObserver;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
+import com.vaadin.flow.router.BeforeLeaveEvent;
+import com.vaadin.flow.router.BeforeLeaveObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.shared.Registration;
 import com.vaadin.flow.theme.lumo.Lumo;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
-import com.harmoni.menu.dashboard.layout.util.Css;
 
 /**
  * Root application shell hosting the header (logo, palette switcher, theme
@@ -58,9 +60,16 @@ import com.harmoni.menu.dashboard.layout.util.Css;
  */
 @Slf4j
 public class MainLayout extends AppLayout
-        implements BroadcastMessageService, BeforeEnterObserver, AfterNavigationObserver {
+        implements BroadcastMessageService, BeforeEnterObserver, BeforeLeaveObserver,
+        AfterNavigationObserver {
 
     Registration broadcasterRegistration;
+
+    /**
+     * Set while the shell is re-running the navigation it already confirmed was
+     * safe to abandon, so the guard does not prompt a second time.
+     */
+    private boolean allowNavigationOnce;
 
     /** Application title displayed in the header logo. */
     public static final String TITLE = "POSHarmoni";
@@ -146,6 +155,7 @@ public class MainLayout extends AppLayout
                 VaadinIcon.SPARK_LINE.create(), event -> dashboardAiPanel.toggle());
         button.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
         button.addClassName("app-ai-button");
+        button.addClassName("app-header-control");
         dashboardAiPanel.setReturnFocusTarget(button);
         return button;
     }
@@ -178,15 +188,12 @@ public class MainLayout extends AppLayout
      *
      * @return the palette menu component
      */
-    private MenuBar createPaletteMenu() {
-        MenuBar palette = new MenuBar();
-        palette.setThemeName(Css.TERTIARY_INLINE);
-        MenuItem paletteItem = palette.addItem(new Icon(VaadinIcon.PALETTE));
-        paletteItem.setAriaLabel(Messages.get("nav.palette"));
-
-        paletteItem.getSubMenu().addItem(Messages.get("nav.palette.emerald"), event -> applyPalette(null));
-        paletteItem.getSubMenu().addItem(Messages.get("nav.palette.warm"), event -> applyPalette("preset-warm"));
-        return palette;
+    private Button createPaletteMenu() {
+        Button button = HeaderControls.iconButton(VaadinIcon.PALETTE, Messages.get("nav.palette"));
+        ContextMenu menu = HeaderControls.menu(button);
+        menu.addItem(Messages.get("nav.palette.emerald"), event -> applyPalette(null));
+        menu.addItem(Messages.get("nav.palette.warm"), event -> applyPalette("preset-warm"));
+        return button;
     }
 
     /**
@@ -200,6 +207,7 @@ public class MainLayout extends AppLayout
         if (token != null) {
             UI.getCurrent().getElement().getThemeList().add(token);
         }
+        ThemeUtil.storePalette(UI.getCurrent(), token);
     }
 
     /**
@@ -211,9 +219,10 @@ public class MainLayout extends AppLayout
     private Button createThemeToggle() {
         // App boots in night mode, so the toggle offers light first.
         Button toggle = new Button(sunIcon);
-        toggle.addClassName("app-theme-toggle");
-        toggle.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_ICON);
+        toggle.addClassName("app-icon-button");
+        toggle.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ICON);
         toggle.setTooltipText(Messages.get("nav.themeToggle"));
+        toggle.setAriaLabel(Messages.get("nav.themeToggle"));
         toggle.addClickListener(event -> {
             boolean dark = UI.getCurrent().getElement().getThemeList().contains(Lumo.DARK);
             if (dark) {
@@ -248,13 +257,16 @@ public class MainLayout extends AppLayout
         label.addClassName("app-user-name");
         HorizontalLayout chip = new HorizontalLayout(avatar, label);
         chip.addClassName("app-user-chip");
+        chip.setAlignItems(FlexComponent.Alignment.CENTER);
 
-        MenuBar menuBar = new MenuBar();
-        menuBar.setThemeName(Css.TERTIARY_INLINE);
-        MenuItem userItem = menuBar.addItem(chip);
-        userItem.setAriaLabel(Messages.get("nav.userMenu"));
-        userItem.getSubMenu().addItem(Messages.get("action.signOut"), event -> logout());
-        return menuBar;
+        Button userButton = new Button(chip);
+        userButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+        userButton.addClassName("app-user-button");
+        userButton.setAriaLabel(Messages.get("nav.userMenu"));
+
+        ContextMenu menu = HeaderControls.menu(userButton);
+        menu.addItem(Messages.get("action.signOut"), event -> logout());
+        return userButton;
     }
 
     /**
@@ -300,6 +312,7 @@ public class MainLayout extends AppLayout
         DashboardAiPanel.register(attachEvent.getUI(), dashboardAiPanel);
         ThemeUtil.applySavedTheme(attachEvent.getUI(),
                 dark -> themeToggle.setIcon(dark ? sunIcon : moonIcon));
+        ThemeUtil.applySavedPalette(attachEvent.getUI());
         broadcasterRegistration = Broadcaster.register(this::acceptNotification);
     }
 
@@ -377,5 +390,46 @@ public class MainLayout extends AppLayout
         if (required != null && !authorizationService.hasAnyPermission(required.value())) {
             beforeEnterEvent.forwardTo(AccessDeniedView.class);
         }
+    }
+
+    /**
+     * Warns before a navigation throws away unsaved editor state.
+     *
+     * <p>Editor forms register their dirty state through
+     * {@link UnsavedChangesAware}; this walks the routed content and, when any of
+     * it reports unsaved changes, postpones navigation and asks the operator to
+     * discard. Confirming resumes the same navigation once, which prevents the
+     * guard from re-prompting on the second pass.</p>
+     *
+     * @param event the pending navigation
+     */
+    @Override
+    public void beforeLeave(BeforeLeaveEvent event) {
+        if (allowNavigationOnce) {
+            allowNavigationOnce = false;
+            return;
+        }
+        Class<?> target = event.getNavigationTarget();
+        // Logout closes the session first, and the access-denied page has no state
+        // worth protecting, so neither should raise the prompt.
+        if (target == LoginView.class || target == AccessDeniedView.class) {
+            return;
+        }
+        Component content = getContent();
+        if (content == null || !containsUnsavedChanges(content)) {
+            return;
+        }
+        BeforeLeaveEvent.ContinueNavigationAction action = event.postpone();
+        UiUtil.confirmDiscard(Messages.get("dialog.unsaved.leaveText"), () -> {
+            allowNavigationOnce = true;
+            action.proceed();
+        });
+    }
+
+    private static boolean containsUnsavedChanges(Component component) {
+        if (component instanceof UnsavedChangesAware aware && aware.hasUnsavedChanges()) {
+            return true;
+        }
+        return component.getChildren().anyMatch(MainLayout::containsUnsavedChanges);
     }
 }

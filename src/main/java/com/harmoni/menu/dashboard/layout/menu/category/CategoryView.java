@@ -19,7 +19,6 @@ import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.combobox.ComboBox;
-import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
@@ -259,21 +258,16 @@ public class CategoryView extends VerticalLayout implements AiContextProvider {
         if (!canDelete) {
             return;
         }
-        ConfirmDialog dialog = new ConfirmDialog();
-        dialog.setHeader(Messages.get(Messages.Keys.DIALOG_CONFIRM_TITLE));
-        dialog.setText(Messages.get("dialog.confirmDeleteCategory",
-                category.getName() == null ? "" : category.getName()));
-        dialog.setCancelable(true);
-        dialog.setConfirmText(Messages.get(Messages.Keys.ACTION_DELETE));
-        dialog.setConfirmButtonTheme("error primary");
-        dialog.addConfirmListener(event -> restClientMenuService.deleteCategory(category).subscribe(
-                response -> UiUtil.safeAccess(getUI().orElse(null), () -> {
-                    UiUtil.success(Messages.get("category.deleted"));
-                    selectedCategory = null;
-                    fetchCategories();
-                }),
-                error -> UiUtil.safeAccess(getUI().orElse(null),
-                        () -> UiUtil.error(Messages.get("category.deleteFailed")))));
-        dialog.open();
+        UiUtil.confirmDelete(
+                Messages.get("dialog.confirmDeleteCategory",
+                        category.getName() == null ? "" : category.getName()),
+                () -> restClientMenuService.deleteCategory(category).subscribe(
+                        response -> UiUtil.safeAccess(getUI().orElse(null), () -> {
+                            UiUtil.success(Messages.get("category.deleted"));
+                            selectedCategory = null;
+                            fetchCategories();
+                        }),
+                        error -> UiUtil.safeAccess(getUI().orElse(null),
+                                () -> UiUtil.error(Messages.get("category.deleteFailed")))));
     }
 }

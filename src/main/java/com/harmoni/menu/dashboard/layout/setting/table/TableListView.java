@@ -21,7 +21,6 @@ import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
@@ -478,18 +477,14 @@ public class TableListView extends AbstractListView implements BroadcastMessageS
         if (floor == null || floor.getId() == null) {
             return;
         }
-        ConfirmDialog dialog = new ConfirmDialog();
-        dialog.setHeader(Messages.get(Messages.Keys.DIALOG_CONFIRM_TITLE));
-        dialog.setText(Messages.get("dialog.confirmDeleteFloor", floor.getName()));
-        dialog.setCancelable(true);
-        dialog.addConfirmListener(event -> restClientSettingService.deleteFloor(floor)
-                .subscribe(response -> UiUtil.safeAccess(ui, () -> {
-                    broadcastMessage(BroadcastMessage.FLOOR_DELETED_SUCCESS, response);
-                    UiUtil.success(Messages.get("notification.floor.deleted"));
-                    filterBar.reloadFloors();
-                }), error -> UiUtil.safeAccess(ui, () ->
-                        UiUtil.error(Messages.get("notification.floor.deleteHasTables")))));
-        dialog.open();
+        UiUtil.confirmDelete(Messages.get("dialog.confirmDeleteFloor", floor.getName()),
+                () -> restClientSettingService.deleteFloor(floor)
+                        .subscribe(response -> UiUtil.safeAccess(ui, () -> {
+                            broadcastMessage(BroadcastMessage.FLOOR_DELETED_SUCCESS, response);
+                            UiUtil.success(Messages.get("notification.floor.deleted"));
+                            filterBar.reloadFloors();
+                        }), error -> UiUtil.safeAccess(ui, () ->
+                                UiUtil.error(Messages.get("notification.floor.deleteHasTables")))));
     }
 
     /**

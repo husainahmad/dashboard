@@ -40,6 +40,7 @@ public class ServiceDialog extends Dialog {
         form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
         form.add(nameField);
         add(form);
+        UiUtil.focusOnOpen(this, nameField);
 
         Button cancel = new Button(Messages.get(Messages.Keys.ACTION_CANCEL), event -> close());
         cancel.addThemeVariants(ButtonVariant.LUMO_TERTIARY);

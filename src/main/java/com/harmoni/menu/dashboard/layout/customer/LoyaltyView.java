@@ -93,7 +93,7 @@ public class LoyaltyView extends AbstractListView implements AiContextProvider {
         addButton.setEnabled(false);
 
         toolbar = toolbar();
-        PageHeader header = PageHeader.of("page.loyalty.title", "page.loyalty.description", addButton);
+        PageHeader header = PageHeader.of("page.loyalty.title", "page.loyalty.description");
         HorizontalLayout content = gridSlot(grid, skeleton);
 
         add(header, toolbar, content, paginationFooter(this::previousPage, this::nextPage));
@@ -140,7 +140,7 @@ public class LoyaltyView extends AbstractListView implements AiContextProvider {
     }
 
     private HorizontalLayout toolbar() {
-        HorizontalLayout row = new HorizontalLayout(brandFilter, filterText, statusFilter, count);
+        HorizontalLayout row = new HorizontalLayout(brandFilter, filterText, statusFilter, count, addButton);
         row.addClassName(Css.TOOLBAR);
         row.addClassName("loyalty-toolbar");
         row.setWidthFull();

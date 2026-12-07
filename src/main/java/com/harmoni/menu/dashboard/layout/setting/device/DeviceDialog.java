@@ -88,6 +88,7 @@ public class DeviceDialog extends Dialog {
 
         configureFields();
         add(form());
+        UiUtil.focusOnOpen(this, nameField);
 
         Button cancel = new Button(Messages.get(Messages.Keys.ACTION_CANCEL), event -> close());
         cancel.addThemeVariants(ButtonVariant.LUMO_TERTIARY);

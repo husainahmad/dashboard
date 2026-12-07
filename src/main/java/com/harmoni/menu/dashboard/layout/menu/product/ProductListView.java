@@ -373,6 +373,7 @@ public class ProductListView extends AbstractListView implements BroadcastMessag
         addProduct.setVisible(canEdit);
         Button shortcutsHelpButton = new Button(new Icon(VaadinIcon.QUESTION_CIRCLE_O));
         shortcutsHelpButton.setTooltipText(Messages.get(Messages.Keys.UI_KEYS_TITLE));
+        shortcutsHelpButton.setAriaLabel(Messages.get(Messages.Keys.UI_KEYS_TITLE));
         shortcutsHelpButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
         shortcutsHelpButton.addClickListener(event -> UiUtil.shortcutsHelpDialog().open());
 

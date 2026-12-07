@@ -57,10 +57,46 @@
     box-shadow: var(--app-shadow);
 }
 
+/*
+ * Header control buttons.
+ *
+ * The AI, palette, language, theme and user controls are all tertiary buttons
+ * now, so one rule gives them the same square-ish hit area, radius and hover
+ * fill and the row reads as a single group rather than a set of widgets that
+ * happen to sit next to each other.
+ */
+.app-navbar .app-icon-button,
+.app-navbar .app-ai-button,
+.app-navbar .app-user-button {
+    height: var(--lumo-size-m);
+    min-width: var(--lumo-size-m);
+    border-radius: var(--lumo-border-radius-m);
+    color: var(--app-text-secondary);
+}
+
+.app-navbar .app-icon-button:hover,
+.app-navbar .app-ai-button:hover,
+.app-navbar .app-user-button:hover {
+    background-color: var(--lumo-contrast-5pct);
+    color: var(--app-text);
+}
+
+.app-navbar .app-ai-button {
+    gap: var(--lumo-space-xs);
+    padding-inline: var(--lumo-space-s);
+}
+
+/* The user button carries the avatar + name chip, so it sizes to its content. */
+.app-navbar .app-user-button {
+    min-width: 0;
+    padding-inline: var(--lumo-space-xs);
+}
+
 .app-logout-button vaadin-button-container::before {
     display: none;
 }
 
+/* Layout only: the button around it owns the padding, radius and hover fill. */
 .app-user-chip {
 
     display: flex;
@@ -68,23 +104,6 @@
     align-items: center;
 
     gap: var(--lumo-space-s);
-
-    padding:
-        var(--lumo-space-xs)
-        var(--lumo-space-s);
-
-    border-radius:
-        var(--lumo-border-radius-l);
-
-    cursor: pointer;
-
-    transition:
-        background-color 150ms ease;
-}
-
-.app-user-chip:hover {
-    background-color:
-        var(--lumo-contrast-5pct);
 }
 
 .app-avatar {

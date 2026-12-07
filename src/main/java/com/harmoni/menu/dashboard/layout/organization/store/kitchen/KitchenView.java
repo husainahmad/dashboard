@@ -26,7 +26,6 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.combobox.ComboBox;
-import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.grid.Grid;
@@ -595,14 +594,7 @@ public class KitchenView extends VerticalLayout {
     }
 
     private void confirmDelete(String message, Runnable onConfirm) {
-        ConfirmDialog dialog = new ConfirmDialog();
-        dialog.setHeader(Messages.get(Messages.Keys.DIALOG_CONFIRM_TITLE));
-        dialog.setText(message);
-        dialog.setCancelable(true);
-        dialog.setConfirmText(Messages.get(Messages.Keys.ACTION_DELETE));
-        dialog.setConfirmButtonTheme("error primary");
-        dialog.addConfirmListener(event -> onConfirm.run());
-        dialog.open();
+        UiUtil.confirmDelete(message, onConfirm);
     }
 
     private void loadPrinters(Integer stationId, Grid<KitchenPrinterDto> grid) {

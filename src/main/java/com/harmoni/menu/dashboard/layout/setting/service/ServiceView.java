@@ -10,7 +10,6 @@ import com.harmoni.menu.dashboard.util.Messages;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
@@ -134,21 +133,15 @@ public class ServiceView extends VerticalLayout {
     }
 
     private void confirmDelete(ServiceDto service) {
-        ConfirmDialog dialog = new ConfirmDialog();
-        dialog.setHeader(Messages.get(Messages.Keys.DIALOG_CONFIRM_TITLE));
-        dialog.setText(Messages.get("service.delete.confirm",
-                service.getName() == null ? "" : service.getName()));
-        dialog.setCancelable(true);
-        dialog.setConfirmText(Messages.get(Messages.Keys.ACTION_DELETE));
-        dialog.setConfirmButtonTheme("error primary");
-        dialog.addConfirmListener(event -> restClientMenuService.deleteService(service).subscribe(
-                response -> UiUtil.safeAccess(getUI().orElse(null), () -> {
-                    UiUtil.success(Messages.get("service.deleted"));
-                    selectedService = null;
-                    fetchServices();
-                }),
-                error -> UiUtil.safeAccess(getUI().orElse(null),
-                        () -> UiUtil.error(Messages.get("service.deleteFailed")))));
-        dialog.open();
+        UiUtil.confirmDelete(
+                Messages.get("service.delete.confirm", service.getName() == null ? "" : service.getName()),
+                () -> restClientMenuService.deleteService(service).subscribe(
+                        response -> UiUtil.safeAccess(getUI().orElse(null), () -> {
+                            UiUtil.success(Messages.get("service.deleted"));
+                            selectedService = null;
+                            fetchServices();
+                        }),
+                        error -> UiUtil.safeAccess(getUI().orElse(null),
+                                () -> UiUtil.error(Messages.get("service.deleteFailed")))));
     }
 }

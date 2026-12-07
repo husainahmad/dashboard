@@ -85,21 +85,6 @@
 }
 
 
-.app-ai-button {
-
-    white-space:
-        nowrap;
-
-    color:
-        var(--app-text-secondary);
-}
-
-.app-ai-button:hover {
-
-    color:
-        var(--app-text);
-}
-
 vaadin-app-layout {
     --app-ai-drawer-width: min(30vw, 28rem);
 }
@@ -788,12 +773,12 @@ vaadin-app-layout:not([ai-drawer-open]) .dashboard-ai-shell > .dashboard-ai-pane
 
 .kpi-caption--up {
     color:
-        #16a34a;
+        var(--app-status-success-fg);
 }
 
 .kpi-caption--down {
     color:
-        #dc2626;
+        var(--app-status-danger-fg);
 }
 
 
@@ -1044,6 +1029,40 @@ vaadin-app-layout:not([ai-drawer-open]) .dashboard-ai-shell > .dashboard-ai-pane
         0 0 auto;
 }
 
+/*
+ * Categorical payment colours, applied to both the bar segments and the legend
+ * dots. Declared here (not inline from Java) so the dark scheme can pick a set
+ * that stays distinguishable against the dark surface; the first light value is
+ * a near-black that would otherwise vanish on dark.
+ */
+.payment-color-0 {
+    background-color: #1f2937;
+}
+
+.payment-color-1 {
+    background-color: var(--app-brand);
+}
+
+.payment-color-2 {
+    background-color: #6ee7b7;
+}
+
+.payment-color-3 {
+    background-color: #a7f3d0;
+}
+
+body[theme~="dark"] .payment-color-0 {
+    background-color: #94a3b8;
+}
+
+body[theme~="dark"] .payment-color-2 {
+    background-color: #34d399;
+}
+
+body[theme~="dark"] .payment-color-3 {
+    background-color: #0f766e;
+}
+
 .payment-legend-label {
 
     color:
@@ -1141,23 +1160,23 @@ vaadin-app-layout:not([ai-drawer-open]) .dashboard-ai-shell > .dashboard-ai-pane
 }
 
 .status-badge--pending {
-    background: #fef3c7;
-    color: #92400e;
+    background: var(--app-status-warning-bg);
+    color: var(--app-status-warning-fg);
 }
 
 .status-badge--confirmed {
-    background: #dbeafe;
-    color: #1d4ed8;
+    background: var(--app-status-info-bg);
+    color: var(--app-status-info-fg);
 }
 
 .status-badge--paid {
-    background: #dcfce7;
-    color: #166534;
+    background: var(--app-status-success-bg);
+    color: var(--app-status-success-fg);
 }
 
 .status-badge--void {
-    background: #fee2e2;
-    color: #991b1b;
+    background: var(--app-status-danger-bg);
+    color: var(--app-status-danger-fg);
 }
 
 
@@ -1199,7 +1218,7 @@ vaadin-app-layout:not([ai-drawer-open]) .dashboard-ai-shell > .dashboard-ai-pane
     width: 8px;
     height: 8px;
     border-radius: 999px;
-    background: #f59e0b;
+    background: var(--app-accent-amber);
     flex: 0 0 auto;
 }
 

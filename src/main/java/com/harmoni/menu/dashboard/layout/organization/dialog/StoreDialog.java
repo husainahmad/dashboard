@@ -115,6 +115,7 @@ public class StoreDialog extends Dialog {
             form.add(tierServiceBox);
         }
         add(form);
+        UiUtil.focusOnOpen(this, nameField);
 
         Button cancel = new Button(Messages.get("action.cancel"), event -> close());
         cancel.addThemeVariants(ButtonVariant.LUMO_TERTIARY);

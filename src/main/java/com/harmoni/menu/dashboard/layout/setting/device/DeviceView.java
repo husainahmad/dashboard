@@ -26,7 +26,6 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.combobox.ComboBox;
-import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
@@ -125,6 +124,7 @@ public class DeviceView extends VerticalLayout implements BroadcastMessageServic
 
         refreshButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ICON);
         refreshButton.setTooltipText(Messages.get("action.refresh"));
+        refreshButton.setAriaLabel(Messages.get("action.refresh"));
         refreshButton.addClickListener(event -> fetchDevices());
 
         addButton.setIcon(VaadinIcon.PLUS.create());
@@ -245,19 +245,13 @@ public class DeviceView extends VerticalLayout implements BroadcastMessageServic
         if (device == null || device.getId() == null) {
             return;
         }
-        ConfirmDialog dialog = new ConfirmDialog();
-        dialog.setHeader(Messages.get(Messages.Keys.DIALOG_CONFIRM_TITLE));
-        dialog.setText(Messages.get("dialog.confirmDeleteDevice", device.getName()));
-        dialog.setCancelable(true);
-        dialog.setConfirmText(Messages.get(Messages.Keys.ACTION_DELETE));
-        dialog.setConfirmButtonTheme("error primary");
-        dialog.addConfirmListener(event -> deviceRestClientService.deleteDevice(device.getId()).subscribe(
-                response -> UiUtil.safeAccess(ui, () -> {
-                    UiUtil.success(Messages.get("notification.device.deleted"));
-                    fetchDevices();
-                }),
-                error -> UiUtil.safeAccess(ui, () ->
-                        UiUtil.error(Messages.get("notification.device.deleteFailed")))));
-        dialog.open();
+        UiUtil.confirmDelete(Messages.get("dialog.confirmDeleteDevice", device.getName()),
+                () -> deviceRestClientService.deleteDevice(device.getId()).subscribe(
+                        response -> UiUtil.safeAccess(ui, () -> {
+                            UiUtil.success(Messages.get("notification.device.deleted"));
+                            fetchDevices();
+                        }),
+                        error -> UiUtil.safeAccess(ui, () ->
+                                UiUtil.error(Messages.get("notification.device.deleteFailed")))));
     }
 }

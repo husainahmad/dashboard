@@ -9,6 +9,7 @@ import com.harmoni.menu.dashboard.dto.TierDto;
 import com.harmoni.menu.dashboard.dto.TierTypeDto;
 import com.harmoni.menu.dashboard.event.customization.CustomizationPersistEventListener;
 import com.harmoni.menu.dashboard.layout.component.TabManager;
+import com.harmoni.menu.dashboard.layout.component.UnsavedChangesAware;
 import com.harmoni.menu.dashboard.layout.enums.SelectionType;
 import com.harmoni.menu.dashboard.layout.organization.FormAction;
 import com.harmoni.menu.dashboard.layout.organization.tier.service.TreeLevel;
@@ -25,7 +26,6 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.combobox.ComboBox;
-import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.grid.ColumnTextAlign;
 import com.vaadin.flow.component.grid.Grid;
@@ -75,7 +75,7 @@ import com.harmoni.menu.dashboard.layout.util.Css;
  * </p>
  */
 @Slf4j
-public class CustomizationForm extends VerticalLayout {
+public class CustomizationForm extends VerticalLayout implements UnsavedChangesAware {
 
     private static final String ACTIVE = "Active";
     private static final String INACTIVE = "Inactive";
@@ -253,6 +253,7 @@ public class CustomizationForm extends VerticalLayout {
         deleteOptionButton.addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_ICON,
                 ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
         deleteOptionButton.setTooltipText(Messages.get("tooltip.deleteOption"));
+        deleteOptionButton.setAriaLabel(Messages.get("tooltip.deleteOption"));
 
         HorizontalLayout optionsHeader = new HorizontalLayout(optionsTitle, deleteOptionButton, addOptionButton);
         optionsHeader.setWidthFull();
@@ -649,6 +650,11 @@ public class CustomizationForm extends VerticalLayout {
         closeButton.addClickListener(event -> requestClose());
     }
 
+    @Override
+    public boolean hasUnsavedChanges() {
+        return dirty;
+    }
+
     private void markDirty() {
         if (loading || dirty) {
             return;
@@ -664,14 +670,7 @@ public class CustomizationForm extends VerticalLayout {
             closeTab();
             return;
         }
-        ConfirmDialog dialog = new ConfirmDialog();
-        dialog.setHeader(Messages.get("dialog.unsaved.title"));
-        dialog.setText(Messages.get("dialog.unsaved.text"));
-        dialog.setCancelable(true);
-        dialog.setConfirmText(Messages.get("action.discard"));
-        dialog.setCancelText(Messages.get(Messages.Keys.ACTION_CANCEL));
-        dialog.addConfirmListener(event -> closeTab());
-        dialog.open();
+        UiUtil.confirmDiscard(Messages.get("dialog.unsaved.text"), this::closeTab);
     }
 
     private HorizontalLayout createButtonsLayout() {

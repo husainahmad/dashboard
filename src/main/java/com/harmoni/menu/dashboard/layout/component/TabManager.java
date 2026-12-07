@@ -132,6 +132,7 @@ public final class TabManager {
         closeButton.addClassName("tab-close");
         closeButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_ICON, ButtonVariant.LUMO_SMALL);
         closeButton.setTooltipText(Messages.get("action.closeTab"));
+        closeButton.setAriaLabel(Messages.get("action.closeTab"));
 
         HorizontalLayout header;
         if (icon == null) {

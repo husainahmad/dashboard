@@ -100,6 +100,7 @@ public class ChainDialog extends Dialog {
         form.add(taxMode, 2);
         form.add(taxField, serviceField);
         add(form);
+        UiUtil.focusOnOpen(this, nameField);
 
         Button cancel = new Button(Messages.get("action.cancel"), event -> close());
         cancel.addThemeVariants(ButtonVariant.LUMO_TERTIARY);

@@ -22,6 +22,9 @@ public final class Permissions {
     public static final String ORDER_APPROVE = "order:approve";
     public static final String RBAC_MANAGE = "rbac:manage";
 
+    public static final String INVENTORY_READ = "inventory:read";
+    public static final String INVENTORY_WRITE = "inventory:write";
+
     public static final String CATALOG_READ = "catalog:read";
     public static final String CATALOG_WRITE = "catalog:write";
     public static final String CATALOG_DELETE = "catalog:delete";

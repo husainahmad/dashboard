@@ -20,7 +20,6 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.combobox.ComboBox;
-import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
@@ -30,6 +29,7 @@ import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.tabs.Tab;
 import com.harmoni.menu.dashboard.layout.component.TabManager;
+import com.harmoni.menu.dashboard.layout.component.UnsavedChangesAware;
 import com.vaadin.flow.component.tabs.TabSheet;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
@@ -57,7 +57,7 @@ import com.harmoni.menu.dashboard.layout.util.Css;
  */
 @RequiredArgsConstructor
 @Slf4j
-public class ProductForm extends ProductFormLayout implements ProductFormDelegate {
+public class ProductForm extends ProductFormLayout implements ProductFormDelegate, UnsavedChangesAware {
 
     /** Binder driving validation for the whole form; button state follows its status. */
     @Getter
@@ -533,6 +533,11 @@ public class ProductForm extends ProductFormLayout implements ProductFormDelegat
         submitButton.setEnabled(!hasErrors && dirty);
     }
 
+    @Override
+    public boolean hasUnsavedChanges() {
+        return dirty;
+    }
+
     private void markDirty() {
         if (loading || dirty) {
             return;
@@ -552,14 +557,7 @@ public class ProductForm extends ProductFormLayout implements ProductFormDelegat
             removeFromSheet();
             return;
         }
-        ConfirmDialog dialog = new ConfirmDialog();
-        dialog.setHeader(Messages.get("dialog.unsaved.title"));
-        dialog.setText(Messages.get("dialog.unsaved.text"));
-        dialog.setCancelable(true);
-        dialog.setConfirmText(Messages.get("action.discard"));
-        dialog.setCancelText(Messages.get(Messages.Keys.ACTION_CANCEL));
-        dialog.addConfirmListener(event -> removeFromSheet());
-        dialog.open();
+        UiUtil.confirmDiscard(Messages.get("dialog.unsaved.text"), this::removeFromSheet);
     }
 
     /**

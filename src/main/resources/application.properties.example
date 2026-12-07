@@ -23,6 +23,11 @@ menu.url.brand=${menu.url}/api/v1/brand
 menu.url.chain=${menu.url}/api/v1/chain
 menu.url.organizationTree=${menu.url}/api/v1/organization/tree
 menu.url.imageUpload=${menu.url}/api/v1/image/upload
+menu.url.inventory=${menu.url}/api/v1/inventory
+menu.url.inventoryMovements=${menu.url}/api/v1/inventory/movements
+menu.url.inventoryAdjust=${menu.url}/api/v1/inventory/adjust
+menu.url.inventoryTracking=${menu.url}/api/v1/inventory/tracking
+menu.url.inventoryOversellPolicy=${menu.url}/api/v1/inventory/oversell-policy
 menu.url.tier=${menu.url}/api/v1/tier
 menu.url.user=${menu.url}/api/v1/user
 

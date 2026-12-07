@@ -10,9 +10,9 @@ import java.util.Map;
  * Daily settlement totals reported by the order service.
  *
  * <p>
- * Mirrors the order service's {@code SettlementReport} model. Note that the
- * order service currently does not scope this report by store, so its totals
- * cover every store rather than just the signed-in one.
+ * Mirrors the order service's {@code SettlementReport} model. The totals cover
+ * the stores the report was requested for, or the signed-in user's store when no
+ * store was requested.
  * </p>
  */
 @Data

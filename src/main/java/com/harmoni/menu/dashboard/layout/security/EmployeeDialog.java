@@ -69,6 +69,7 @@ public class EmployeeDialog extends Dialog {
 
         configureFields();
         add(form());
+        UiUtil.focusOnOpen(this, usernameField);
         getFooter().add(cancelButton(), saveButton());
 
         if (editing != null) {

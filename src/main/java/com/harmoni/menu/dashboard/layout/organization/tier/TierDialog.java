@@ -60,6 +60,7 @@ public class TierDialog extends Dialog {
         form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
         form.add(nameField, brandBox, typeGroup);
         add(form);
+        UiUtil.focusOnOpen(this, nameField);
 
         Button cancel = new Button(Messages.get("action.cancel"), event -> close());
         cancel.addThemeVariants(ButtonVariant.LUMO_TERTIARY);

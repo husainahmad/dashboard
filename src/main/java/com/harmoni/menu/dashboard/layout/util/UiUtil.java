@@ -11,6 +11,7 @@ import com.vaadin.flow.component.Shortcuts;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
@@ -114,6 +115,11 @@ public final class UiUtil {
             button.addThemeVariants(ButtonVariant.LUMO_ERROR);
         }
         button.setTooltipText(tooltip);
+        if (tooltip != null && !tooltip.isBlank()) {
+            // A tooltip is not announced reliably by screen readers, so the same
+            // text becomes the button's accessible name.
+            button.setAriaLabel(tooltip);
+        }
         return button;
     }
 
@@ -199,6 +205,69 @@ public final class UiUtil {
         layout.setAlignItems(FlexComponent.Alignment.CENTER);
         notification.add(layout);
         notification.open();
+    }
+
+    /**
+     * Opens the standard destructive confirmation: a "Delete" confirm button in
+     * the error styling, a "Cancel" button, and the shared confirm header. Using
+     * one builder keeps every delete path looking and behaving the same.
+     *
+     * @param message   the question shown in the dialog
+     * @param onConfirm action run when the operator confirms
+     */
+    public static void confirmDelete(String message, Runnable onConfirm) {
+        confirm(Messages.get(Messages.Keys.DIALOG_CONFIRM_TITLE), message,
+                Messages.get(Messages.Keys.ACTION_DELETE), "error primary", onConfirm);
+    }
+
+    /**
+     * Opens the "discard unsaved changes?" confirmation, used both when closing an
+     * editor tab and when navigating away from a dirty form.
+     *
+     * @param message   the question shown in the dialog
+     * @param onConfirm action run when the operator chooses to discard
+     */
+    public static void confirmDiscard(String message, Runnable onConfirm) {
+        confirm(Messages.get("dialog.unsaved.title"), message,
+                Messages.get("action.discard"), "primary", onConfirm);
+    }
+
+    private static void confirm(String header, String message, String confirmText,
+                                String confirmTheme, Runnable onConfirm) {
+        ConfirmDialog dialog = new ConfirmDialog();
+        dialog.setHeader(header);
+        dialog.setText(message);
+        dialog.setCancelable(true);
+        dialog.setConfirmText(confirmText);
+        dialog.setCancelText(Messages.get(Messages.Keys.ACTION_CANCEL));
+        if (confirmTheme != null && !confirmTheme.isBlank()) {
+            dialog.setConfirmButtonTheme(confirmTheme);
+        }
+        dialog.addConfirmListener(event -> {
+            if (onConfirm != null) {
+                onConfirm.run();
+            }
+        });
+        dialog.open();
+    }
+
+    /**
+     * Moves keyboard focus into the given field when the dialog opens, so a form
+     * is usable from the keyboard the moment it appears instead of starting with
+     * nothing focused.
+     *
+     * @param dialog the dialog to watch
+     * @param field  the field to focus; a non-focusable value is ignored
+     */
+    public static void focusOnOpen(Dialog dialog, Component field) {
+        if (dialog == null || !(field instanceof Focusable<?> focusable)) {
+            return;
+        }
+        dialog.addOpenedChangeListener(event -> {
+            if (event.isOpened()) {
+                focusable.focus();
+            }
+        });
     }
 
     /**

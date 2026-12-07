@@ -11,7 +11,6 @@ import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.ComponentEventListener;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -38,12 +37,8 @@ public class TableDeleteEventListener implements ComponentEventListener<ClickEve
     }
 
     private void setConfirmDialogDelete() {
-        ConfirmDialog confirmDialog = new ConfirmDialog();
-        confirmDialog.setHeader(Messages.get(Messages.Keys.DIALOG_CONFIRM_TITLE));
-        confirmDialog.setText(Messages.get("dialog.confirmDeleteTable", tableDto.getName()));
-        confirmDialog.setCancelable(true);
-        confirmDialog.addConfirmListener(event -> callRemoveAPI());
-        confirmDialog.open();
+        UiUtil.confirmDelete(Messages.get("dialog.confirmDeleteTable", tableDto.getName()),
+                this::callRemoveAPI);
     }
 
     private void callRemoveAPI() {

@@ -14,6 +14,7 @@ import com.harmoni.menu.dashboard.dto.PromotionTargetDto;
 import com.harmoni.menu.dashboard.dto.StoreDto;
 import com.harmoni.menu.dashboard.dto.UserDto;
 import com.harmoni.menu.dashboard.layout.component.TabManager;
+import com.harmoni.menu.dashboard.layout.component.UnsavedChangesAware;
 import com.harmoni.menu.dashboard.layout.enums.PromotionRuleType;
 import com.harmoni.menu.dashboard.layout.enums.PromotionScopeType;
 import com.harmoni.menu.dashboard.layout.enums.PromotionStatus;
@@ -80,7 +81,7 @@ import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
 @Slf4j
-public class PromotionForm extends FormLayout {
+public class PromotionForm extends FormLayout implements UnsavedChangesAware {
 
     /**
      * The days a new promotion starts on when the operator has not chosen any. Used
@@ -205,6 +206,12 @@ public class PromotionForm extends FormLayout {
     /** The scope the field held before the store picker opened, restored if it is cancelled. */
     private PromotionScopeType scopeBeforeStoreDialog;
     private boolean fieldsReadOnly;
+
+    /**
+     * Edits made outside the binder (target pickers, store scope, the special-price
+     * rows) that the binder's own change tracking cannot see.
+     */
+    private boolean manualDirty;
 
     private final transient TabManager tabManager;
     private final Tab currentTab;
@@ -378,6 +385,20 @@ public class PromotionForm extends FormLayout {
         if (previewUpdater != null) {
             previewUpdater.accept(buildAggregate(), buildTargetNames());
         }
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return manualDirty || binder.hasChanges();
+    }
+
+    /**
+     * Marks changes that live outside the binder (targets, store scope, special
+     * price rows) as unsaved. Binder-backed fields are tracked by the binder
+     * itself.
+     */
+    private void markManualDirty() {
+        manualDirty = true;
     }
 
     /**
@@ -825,6 +846,7 @@ public class PromotionForm extends FormLayout {
     private void addSpecialPriceRow() {
         specialPrices.add(PromotionSpecialPriceDto.builder().build());
         specialPriceGrid.setItems(specialPrices);
+        markManualDirty();
         firePreviewUpdate();
     }
 
@@ -843,6 +865,7 @@ public class PromotionForm extends FormLayout {
     private <T> void removeRow(List<T> rows, Grid<T> grid, T row) {
         if (rows.remove(row)) {
             grid.setItems(rows);
+            markManualDirty();
             firePreviewUpdate();
         }
     }
@@ -1020,6 +1043,7 @@ public class PromotionForm extends FormLayout {
                 .filter(store -> store != null && store.getId() != null)
                 .collect(Collectors.toCollection(LinkedHashSet::new)));
         scopeBeforeStoreDialog = null;
+        markManualDirty();
         firePreviewUpdate();
     }
 
@@ -1425,6 +1449,7 @@ public class PromotionForm extends FormLayout {
                     selectedCategories.clear();
                     selectedCategories.addAll(selected);
                     updateTargetButtonText(PromotionTargetType.CATEGORY);
+                    markManualDirty();
                     firePreviewUpdate();
                 }
         );
@@ -1448,6 +1473,7 @@ public class PromotionForm extends FormLayout {
                     selectedProducts.clear();
                     selectedProducts.addAll(selected);
                     updateTargetButtonText(PromotionTargetType.PRODUCT);
+                    markManualDirty();
                     firePreviewUpdate();
                 }
         );
@@ -1483,6 +1509,7 @@ public class PromotionForm extends FormLayout {
                         }
                     }
                     updateTargetButtonText(PromotionTargetType.SKU);
+                    markManualDirty();
                     firePreviewUpdate();
                 }
         );

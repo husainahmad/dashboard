@@ -25,10 +25,9 @@ import java.util.Map;
  * Settlement summary for a date range: the day's order count, the money that
  * came in, and how it was split across payment methods.
  *
- * <p>The order service does not scope this report by store even though it
- * accepts a store id, so the totals here cover every store. The other four
- * reports on this menu are correctly scoped, which makes settlement look larger
- * than the neighbouring reports until that is fixed server-side.</p>
+ * <p>The order service scopes this report to the requested store ids (or the
+ * signed-in user's store when none are given), matching the other four reports
+ * on this menu.</p>
  */
 public class SettlementReportView extends AbstractReportView {
 

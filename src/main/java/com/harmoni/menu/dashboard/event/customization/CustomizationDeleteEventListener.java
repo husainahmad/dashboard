@@ -11,7 +11,6 @@ import com.harmoni.menu.dashboard.util.Messages;
 import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.ComponentEventListener;
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -35,12 +34,9 @@ public class CustomizationDeleteEventListener
      */
     @Override
     public void onComponentEvent(ClickEvent<Button> buttonClickEvent) {
-        ConfirmDialog confirmDialog = new ConfirmDialog();
-        confirmDialog.setHeader(Messages.get(Messages.Keys.DIALOG_CONFIRM_TITLE));
-        confirmDialog.setText(Messages.get("dialog.confirmDeleteCustomization", customizationDto.getName()));
-        confirmDialog.setCancelable(true);
-        confirmDialog.addConfirmListener(event -> executeDelete());
-        confirmDialog.open();
+        UiUtil.confirmDelete(
+                Messages.get("dialog.confirmDeleteCustomization", customizationDto.getName()),
+                this::executeDelete);
     }
 
     private void executeDelete() {

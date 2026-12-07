@@ -370,6 +370,7 @@ public class CustomizationSection {
         Button configureButton = new Button(new Icon(VaadinIcon.COG));
         configureButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_ICON);
         configureButton.setTooltipText(Messages.get("tooltip.configuration"));
+        configureButton.setAriaLabel(Messages.get("tooltip.configuration"));
         configureButton.addClickListener(event -> openConfigureDialog(dto));
 
         actions.add(configureButton, UiUtil.deleteButton(event -> onDeleteCustomization(dto)));

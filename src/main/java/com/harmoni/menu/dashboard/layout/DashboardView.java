@@ -81,7 +81,8 @@ public class DashboardView extends VerticalLayout implements AiContextProvider {
 
     private static final int CATEGORY_LIMIT = 5;
 
-    private static final String[] PAYMENT_COLORS = {"#1f2937", "#10b981", "#6ee7b7", "#a7f3d0"};
+    /** Number of categorical payment colours defined in dashboard.css. */
+    private static final int PAYMENT_COLOR_COUNT = 4;
 
     private final AsyncRestClientReportService reportService;
     private final AsyncRestClientOrderService orderService;
@@ -925,23 +926,23 @@ public class DashboardView extends VerticalLayout implements AiContextProvider {
 
             Div segment = new Div();
             segment.addClassName("payment-segment");
+            segment.addClassName(paymentColorClass(index));
             segment.getStyle().set("flex-grow", value.toPlainString());
             segment.getStyle().set("flex-basis", "0");
-            segment.getStyle().set("background-color", colorAt(index));
             segment.getElement().setAttribute("title", label + " " + percent + "%");
             bar.add(segment);
 
-            legend.add(legendItem(label, percent, colorAt(index)));
+            legend.add(legendItem(label, percent, index));
             index++;
         }
 
         paymentBody.add(bar, legend);
     }
 
-    private static HorizontalLayout legendItem(String label, int percent, String color) {
+    private static HorizontalLayout legendItem(String label, int percent, int index) {
         Div dot = new Div();
         dot.addClassName("payment-dot");
-        dot.getStyle().set("background-color", color);
+        dot.addClassName(paymentColorClass(index));
         Span text = new Span(label + " " + percent + "%");
         text.addClassName("payment-legend-label");
         HorizontalLayout item = new HorizontalLayout(dot, text);
@@ -951,8 +952,16 @@ public class DashboardView extends VerticalLayout implements AiContextProvider {
         return item;
     }
 
-    private static String colorAt(int index) {
-        return PAYMENT_COLORS[index % PAYMENT_COLORS.length];
+    /**
+     * Maps a payment segment to one of the theme's categorical colour classes.
+     * The colours live in dashboard.css so light and dark mode can each declare
+     * a legible set, rather than being fixed inline from Java.
+     *
+     * @param index the segment position, wrapped to the palette size
+     * @return the CSS class for the segment
+     */
+    private static String paymentColorClass(int index) {
+        return "payment-color-" + (index % PAYMENT_COLOR_COUNT);
     }
 
     private static String paymentLabel(String key) {
