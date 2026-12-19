@@ -5,6 +5,7 @@ import com.harmoni.menu.dashboard.dto.ProductDto;
 import com.harmoni.menu.dashboard.dto.ProductImageDto;
 import com.harmoni.menu.dashboard.event.BroadcastMessageService;
 import com.harmoni.menu.dashboard.layout.menu.product.ProductForm;
+import com.harmoni.menu.dashboard.model.ProductType;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
@@ -51,12 +52,22 @@ public class ProductEventListener implements
         List<com.harmoni.menu.dashboard.dto.SkuDto> skuDtos = productForm.getSkuSection().toSkuDtos();
         productDto.setSkuDtos(skuDtos);
 
-        // existing products manage the relationship via the customization endpoints
-        // so per-product settings are never wiped by a plain product update.
-        if (ObjectUtils.isEmpty(productDto.getId())) {
-            productDto.setCustomizationIds(productForm.getCustomizationSection().productCustomizations().stream()
-                    .map(ProductCustomizationDto::getCustomizationId)
-                    .toList());
+        ProductType type = productForm.getSelectedType() == null
+                ? ProductType.SIMPLE
+                : productForm.getSelectedType();
+        productDto.setType(type);
+        if (type == ProductType.COMBO) {
+            productDto.setCombo(productForm.buildComboPayload());
+            productDto.setCustomizationIds(null);
+        } else {
+            productDto.setCombo(null);
+            // existing products manage the relationship via the customization endpoints
+            // so per-product settings are never wiped by a plain product update.
+            if (ObjectUtils.isEmpty(productDto.getId())) {
+                productDto.setCustomizationIds(productForm.getCustomizationSection().productCustomizations().stream()
+                        .map(ProductCustomizationDto::getCustomizationId)
+                        .toList());
+            }
         }
         if (ObjectUtils.isNotEmpty(productForm.getProductImageUploadView())
                 && ObjectUtils.isNotEmpty(productForm.getProductImageUploadView().getProductImageDto())) {

@@ -2,7 +2,10 @@ package com.harmoni.menu.dashboard.layout.menu.product;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.harmoni.menu.dashboard.dto.CategoryDto;
+import com.harmoni.menu.dashboard.model.ProductType;
 import com.harmoni.menu.dashboard.dto.ProductDto;
+import com.harmoni.menu.dashboard.dto.ProductComboUpsertDto;
+import com.harmoni.menu.dashboard.dto.SkuDto;
 import com.harmoni.menu.dashboard.event.product.ProductPersistEventListener;
 import com.harmoni.menu.dashboard.layout.menu.ProductFormLayout;
 import com.harmoni.menu.dashboard.layout.util.AsyncUtil;
@@ -27,6 +30,7 @@ import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.tabs.Tab;
 import com.harmoni.menu.dashboard.layout.component.TabManager;
 import com.harmoni.menu.dashboard.layout.component.UnsavedChangesAware;
@@ -41,7 +45,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import com.harmoni.menu.dashboard.layout.util.Css;
 
@@ -68,9 +74,15 @@ public class ProductForm extends ProductFormLayout implements ProductFormDelegat
     /** Free-text product description. */
     @Getter
     TextArea productDescTextArea = new TextArea();
-    /** Category selection populated from {@link #categoryDtos}. */
+/** Category selection populated from {@link #categoryDtos}. */
     @Getter
     ComboBox<CategoryDto> categoryBox = new ComboBox<>();
+
+    /** Compact SIMPLE / COMBO segmented selector. */
+    @Getter
+    ProductTypeSelector productTypeSelector;
+    /** Selected product type; drives the configuration tabs and preview. */
+    private ProductType selectedType = ProductType.SIMPLE;
     /** Image upload / preview tile. */
     @Getter
     ProductImageUploadView productImageUploadView;
@@ -80,6 +92,18 @@ public class ProductForm extends ProductFormLayout implements ProductFormDelegat
     /** Editor for the customization attachments. */
     @Getter
     CustomizationSection customizationSection;
+    /** Builder for combo selection groups and component charges. */
+    @Getter
+    ComboCompositionSection comboCompositionSection;
+    /** Read-only illustrative price strip shown under the combo SKU grid. */
+    @Getter
+    ComboPricingSummary comboPricingSummary;
+
+    private TabSheet configTabSheet;
+    private Div skuPanel;
+    private Div customizationPanel;
+    private Div comboPanel;
+    private final Map<ProductType, List<SkuDto>> skuDrafts = new EnumMap<>(ProductType.class);
 
     Button submitButton = new Button();
     Button closeButton = new Button(Messages.get(Messages.Keys.ACTION_CANCEL));
@@ -141,6 +165,10 @@ public class ProductForm extends ProductFormLayout implements ProductFormDelegat
      * product nobody has actually changed.</p>
      */
     public void firePreviewUpdate() {
+        ComboPriceRange comboRange = selectedType == ProductType.COMBO ? currentComboRange() : null;
+        if (comboPricingSummary != null) {
+            comboPricingSummary.update(comboRange);
+        }
         if (productPreview == null) {
             return;
         }
@@ -153,7 +181,24 @@ public class ProductForm extends ProductFormLayout implements ProductFormDelegat
         }
         productPreview.updatePreview(snapshot, skuSection == null ? List.of() : skuSection.skuItems(),
                 context.tierDtos(),
-                customizationSection == null ? List.of() : customizationSection.productCustomizations());
+                customizationSection == null ? List.of() : customizationSection.productCustomizations(),
+                selectedType,
+                comboCompositionSection == null ? List.of() : comboCompositionSection.groups(),
+                comboRange);
+    }
+
+    /**
+     * @return the current combo pricing calculation, including any blocking issue
+     */
+    ComboPriceRange currentComboRange() {
+        return ComboPricingCalculator.calculate(
+                skuSection == null ? List.of() : skuSection.skuItems(),
+                context == null ? List.of() : context.tierDtos(),
+                comboCompositionSection == null ? List.of() : comboCompositionSection.groups());
+    }
+
+    public ProductType getSelectedType() {
+        return selectedType;
     }
 
     /**
@@ -206,18 +251,25 @@ public class ProductForm extends ProductFormLayout implements ProductFormDelegat
         }
         categoryBox.setItemLabelGenerator(CategoryDto::getName);
         categoryBox.setWidth("100%");
+        categoryBox.addClassName("product-field");
+
+        productTypeSelector = new ProductTypeSelector();
+        productTypeSelector.setValue(selectedType);
+        productTypeSelector.addTypeChangeListener(this::onProductTypeSelected);
 
         productNameField.setLabel(Messages.get("label.field.productName"));
         productNameField.setPlaceholder(Messages.get("placeholder.productName"));
         productNameField.setClearButtonVisible(true);
         productNameField.setValueChangeMode(ValueChangeMode.LAZY);
         productNameField.setWidth("100%");
+        productNameField.addClassName("product-field");
 
         productDescTextArea.setLabel(Messages.get(Messages.Keys.LABEL_DESCRIPTION));
         productDescTextArea.setPlaceholder(Messages.get("placeholder.productDescription"));
         productDescTextArea.setValueChangeMode(ValueChangeMode.LAZY);
         productDescTextArea.setWidth("100%");
         productDescTextArea.getElement().setProperty("rows", 3);
+        productDescTextArea.addClassName("product-field");
 
         productImageUploadView = new ProductImageUploadView(restClientMenuService, getUi(),
                 context.productTreeItem());
@@ -225,21 +277,52 @@ public class ProductForm extends ProductFormLayout implements ProductFormDelegat
         // preview can show it straight away; without this it would only ever appear
         // after a reload.
         productImageUploadView.setOnImageChanged(this::onImageChanged);
+        productImageUploadView.addClassName("product-image-field");
 
         skuSection = new SkuSection(context.tierDtos(), this);
         skuSection.addSku(null);
         customizationSection = new CustomizationSection(restClientMenuService, asyncRestClientMenuService,
                 context.brandDto(), context.tierDtos(), skuSection, this);
+        Integer brandId = context.brandDto() == null ? null : context.brandDto().getId();
+        comboCompositionSection = new ComboCompositionSection(this, asyncRestClientMenuService,
+                brandId, context.tierDtos(), this::onContentChanged);
+        comboPricingSummary = new ComboPricingSummary();
+        comboPricingSummary.setVisible(false);
 
-        add(savingBar, 2);
-        add(sectionCaption(Messages.get("section.productInfo")), 2);
-        add(categoryBox, productNameField);
-        add(productDescTextArea, productImageUploadView);
+        skuPanel = new Div(skuSection.getLayout(), comboPricingSummary);
+        skuPanel.addClassName("config-panel");
+        skuPanel.addClassName("sku-panel");
+        customizationPanel = new Div(customizationSection.getLayout());
+        customizationPanel.addClassName("config-panel");
+        comboPanel = new Div(comboCompositionSection.getLayout());
+        comboPanel.addClassName("config-panel");
+        configTabSheet = new TabSheet();
+        configTabSheet.setWidthFull();
+        configTabSheet.addClassName("product-config-tabs");
 
-        setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1), new FormLayout.ResponsiveStep("760px", 2));
+        Span typeLabel = new Span(Messages.get("label.productType"));
+        typeLabel.addClassName("product-field-label");
+        Div typeBlock = new Div(typeLabel, productTypeSelector);
+        typeBlock.addClassName("product-type-block");
 
-        add(buildSkuCustomizationTabs(), 2);
-        add(getButtonBar(), 2);
+        FormLayout productInfoForm = new FormLayout();
+        productInfoForm.addClassName("product-info-grid");
+        productInfoForm.setResponsiveSteps(
+                new FormLayout.ResponsiveStep("0", 1),
+                new FormLayout.ResponsiveStep("620px", 2));
+        productInfoForm.add(typeBlock, 2);
+        productInfoForm.add(categoryBox, productNameField);
+        productInfoForm.add(productDescTextArea, 2);
+        productInfoForm.add(productImageUploadView, 2);
+
+        setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1));
+        renderConfigTabs();
+
+        add(savingBar);
+        add(sectionCaption(Messages.get("section.productInfo")));
+        add(productInfoForm);
+        add(configTabSheet);
+        add(getButtonBar());
 
         productNameField.addValueChangeListener(change -> {
             firePreviewUpdate();
@@ -261,40 +344,71 @@ public class ProductForm extends ProductFormLayout implements ProductFormDelegat
     }
 
     /**
-     * Groups the {@link SkuSection} and {@link CustomizationSection} editors into
-     * a nested {@link TabSheet} so the form scrolls less and each editor gets the
-     * full row width.
-     *
-     * <p>
-     * The sheet is intentionally left to size itself instead of filling the form:
-     * the form is its own scroll container (absolutely positioned in the outer
-     * product tab), so a {@code sizeFull} sheet would pin the action bar out of
-     * reach. Panel padding is dropped because the form already provides it, and
-     * each grid keeps its existing {@code .content} wrapper so the height caps in
-     * {@code product-form.css} still apply.
-     * </p>
-     *
-     * @return the SKU / customization tab sheet
+     * Rebuilds the configuration tabs for the currently selected product type.
+     * SIMPLE keeps SKU &amp; Pricing / Customization; COMBO swaps the second tab
+     * to Combo Composition while reusing the same SKU section.
      */
-    private TabSheet buildSkuCustomizationTabs() {
-        TabSheet tabSheet = new TabSheet();
-        tabSheet.setWidthFull();
+    private void renderConfigTabs() {
+        if (configTabSheet == null) {
+            return;
+        }
+        while (configTabSheet.getTabCount() > 0) {
+            configTabSheet.remove(0);
+        }
+        if (comboPricingSummary != null) {
+            comboPricingSummary.setVisible(selectedType == ProductType.COMBO);
+        }
 
         Tab skuTab = new Tab(Messages.get("section.skuPricing"));
-        Div skuPanel = new Div(getToolbar(skuSection.getToolbar()), getContent(skuSection.getGrid()));
-        tabSheet.add(skuTab, skuPanel);
+        configTabSheet.add(skuTab, skuPanel);
 
-        Tab customizationTab = new Tab(Messages.get("section.customization"));
-        Div customizationPanel = new Div(customizationSection.getLayout());
-        tabSheet.add(customizationTab, customizationPanel);
+        if (selectedType == ProductType.COMBO) {
+            Tab comboTab = new Tab(Messages.get("section.composition"));
+            configTabSheet.add(comboTab, comboPanel);
+        } else {
+            Tab customizationTab = new Tab(Messages.get("section.customization"));
+            configTabSheet.add(customizationTab, customizationPanel);
+        }
+    }
 
-        return tabSheet;
+    private void onProductTypeSelected(ProductType newType) {
+        ProductType normalized = newType == null ? ProductType.SIMPLE : newType;
+        if (normalized == selectedType) {
+            return;
+        }
+        boolean wasLoading = loading;
+        loading = true;
+        try {
+            if (skuSection != null) {
+                skuDrafts.put(selectedType, skuSection.toSkuDtos());
+            }
+            applySelectedType(normalized);
+            if (skuSection != null) {
+                List<SkuDto> draft = skuDrafts.get(normalized);
+                skuSection.load(draft == null ? List.of() : draft);
+            }
+        } finally {
+            loading = wasLoading;
+        }
+        renderConfigTabs();
+        firePreviewUpdate();
+        markDirty();
+    }
+
+    private void applySelectedType(ProductType type) {
+        selectedType = type == null ? ProductType.SIMPLE : type;
+        if (productTypeSelector != null && productTypeSelector.getValue() != selectedType) {
+            productTypeSelector.setValue(selectedType);
+        }
+        if (skuSection != null) {
+            skuSection.setComboMode(selectedType == ProductType.COMBO);
+        }
     }
 
     /**
-     * Builds the editor, seeds it from the clicked {@link ProductTreeItem} when
-     * present, loads the product details asynchronously and focuses the name
-     * field.
+     * Loads the product details for an existing product and populates the form
+     * via {@link #applyProduct(RestAPIResponse)}; a no-op when creating a new
+     * product.
      *
      * @param attachEvent the attach event of this view
      */
@@ -374,6 +488,14 @@ public class ProductForm extends ProductFormLayout implements ProductFormDelegat
         }
         if (ObjectUtils.isNotEmpty(fetched.getProductImageDto())) {
             target.setProductImageDto(fetched.getProductImageDto());
+        }
+        if (fetched.getType() != null) {
+            applySelectedType(fetched.getType());
+            renderConfigTabs();
+        }
+        if (fetched.getComboGroups() != null && selectedType == ProductType.COMBO
+                && comboCompositionSection != null) {
+            comboCompositionSection.loadFromGroups(fetched.getComboGroups());
         }
         repaint();
     }
@@ -510,7 +632,40 @@ public class ProductForm extends ProductFormLayout implements ProductFormDelegat
     private void applyActionFor(boolean existing) {
         submitButton.setText(Messages.get(existing ? Messages.Keys.ACTION_UPDATE : Messages.Keys.ACTION_SAVE));
         submitButton.setIcon(new Icon(existing ? VaadinIcon.REFRESH : VaadinIcon.CHECK));
-        submitButton.addClickListener(new ProductPersistEventListener(this, restClientMenuService, existing));
+        submitButton.addClickListener(
+                new ProductPersistEventListener(this, restClientMenuService, existing));
+    }
+
+    /**
+     * Extra validation that only applies to COMBO products before the payload is
+     * posted: the backend requires exactly one base SKU and a complete composition.
+     *
+     * @return {@code true} when the combo can be submitted
+     */
+    public boolean validateComboForSave() {
+        if (selectedType != ProductType.COMBO) {
+            return true;
+        }
+        if (skuSection.skuItems().size() != 1) {
+            showError(Messages.get("validation.combo.baseSku.required"));
+            return false;
+        }
+        ComboPriceRange range = currentComboRange();
+        if (!range.isComplete()) {
+            showError(Messages.get(range.issues().get(0)));
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Builds the combo section of the product create/update payload from the
+     * current builder drafts.
+     */
+    public ProductComboUpsertDto buildComboPayload() {
+        return comboCompositionSection == null
+                ? new ProductComboUpsertDto()
+                : comboCompositionSection.toUpsertDto();
     }
 
     private void onBinderStatusChange(StatusChangeEvent event) {

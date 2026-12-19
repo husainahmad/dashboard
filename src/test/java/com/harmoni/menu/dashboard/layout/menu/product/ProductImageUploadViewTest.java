@@ -49,12 +49,12 @@ class ProductImageUploadViewTest {
     }
 
     @Test
-    void theThumbnailIsHiddenSoTheImageIsOnlyShownInThePreview() {
+    void theThumbnailStaysVisibleAsTheImageFieldPreview() {
         ProductImageUploadView view = rendered();
 
-        assertFalse(thumbnail(view).isVisible(),
-                "the product preview panel is where the image belongs now; showing it in "
-                        + "both places is one more copy to keep in step");
+        assertTrue(thumbnail(view).isVisible(),
+                "the upload tile keeps its compact thumbnail so the operator can see the "
+                        + "picked image next to the replace and remove controls");
     }
 
     // ---------------------------------------------------------------- helpers

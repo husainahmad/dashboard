@@ -1114,3 +1114,473 @@ body[theme~="dark"] .product-preview-wrapper {
     border-color:
         var(--app-border);
 }
+
+
+/* ==========================================================================
+   PRODUCT PREVIEW (SIMPLE AND COMBO)
+
+   The preview panel sits beside the product form. These rules cover the
+   card chrome, the price matrix and the combo composition/range blocks.
+   Override layers were collapsed into one declaration set per selector.
+   ========================================================================== */
+
+.product-preview-name-row {
+
+    flex-wrap: wrap;
+    gap: var(--lumo-space-s);
+}
+
+.product-preview-type-badge {
+
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--app-brand);
+    color: var(--app-brand-contrast);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    box-shadow: 0 0 0 1px var(--lumo-primary-color-50pct);
+}
+
+.product-preview-combo-base {
+
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--lumo-space-s);
+    margin-bottom: 12px;
+    padding-bottom: var(--lumo-space-s);
+    border-bottom: 1px solid var(--app-border);
+    padding: 10px 12px;
+    background: var(--lumo-contrast-5pct);
+    border: 1px solid var(--app-border);
+    border-left: 3px solid var(--lumo-primary-color);
+    border-radius: 8px;
+}
+
+.product-preview-combo-base-label {
+
+    color: var(--app-text-muted);
+    font-size: var(--lumo-font-size-s);
+}
+
+.product-preview-combo-base-value {
+
+    color: var(--app-text);
+    font-size: var(--lumo-font-size-l);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.product-preview-combo-group {
+
+    padding: 0;
+    border-bottom: 1px solid var(--app-border);
+    margin-top: 8px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+}
+
+.product-preview-combo-group:last-child {
+
+    border-bottom: none;
+    padding-bottom: var(--lumo-space-s);
+}
+
+.product-preview-combo-group-name {
+
+    color: var(--app-text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.product-preview-combo-badge {
+
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.product-preview-combo-badge.required {
+
+    background: var(--app-status-success-bg);
+    color: var(--app-status-success-fg);
+}
+
+.product-preview-combo-badge.optional {
+
+    background: var(--lumo-contrast-10pct);
+    color: var(--app-text-muted);
+}
+
+.product-preview-combo-rule {
+
+    display: block;
+    margin-top: var(--lumo-space-xs);
+    color: var(--app-text-muted);
+    font-size: 12px;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    border: none;
+    margin: 0;
+    font-weight: 500;
+}
+
+.product-preview-combo-component {
+
+    display: block;
+    margin-top: var(--lumo-space-xs);
+    padding-left: var(--lumo-space-s);
+    color: var(--app-text-secondary);
+    font-size: var(--lumo-font-size-s);
+    overflow-wrap: anywhere;
+    border-left: 2px solid var(--app-border-strong);
+    line-height: 1.45;
+}
+
+.product-preview-range-row {
+
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--app-border);
+    margin-bottom: 8px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    margin: 0;
+}
+
+.product-preview-range-row:last-of-type {
+
+    border-bottom: none;
+    margin-bottom: 0;
+}
+
+.product-preview-range-label {
+
+    color: var(--app-text-secondary);
+    font-size: var(--lumo-font-size-s);
+    font-weight: 500;
+}
+
+.product-preview-range-value {
+
+    color: var(--app-text);
+    font-weight: 700;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--lumo-font-size-s);
+}
+
+.product-preview-range-max {
+
+    background: transparent;
+    border-color: var(--lumo-primary-color-50pct);
+    margin-top: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--app-border);
+}
+
+.product-preview-range-max .product-preview-range-value {
+
+    color: var(--lumo-primary-text-color);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.product-preview-combo-component:first-of-type {
+
+    margin-top: var(--lumo-space-s);
+}
+
+.product-preview-topbar {
+
+    flex: 0 0 auto;
+    padding: 2px 2px 14px;
+    border-bottom: 1px solid var(--app-border);
+}
+
+.product-preview-topbar-icon {
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    border-radius: 8px;
+    background: var(--lumo-primary-color-10pct);
+    color: var(--lumo-primary-text-color);
+}
+
+.product-preview-topbar-icon vaadin-icon {
+
+    width: 16px;
+    height: 16px;
+}
+
+.product-preview-topbar-text {
+
+    min-width: 0;
+}
+
+.product-preview-topbar-title {
+
+    color: var(--app-text);
+    font-size: var(--lumo-font-size-m);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+}
+
+.product-preview-topbar-sub {
+
+    margin-top: 2px;
+    color: var(--app-text-muted);
+    font-size: var(--lumo-font-size-xs);
+    line-height: 1.35;
+}
+
+.product-preview-live-pill {
+
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--lumo-primary-color-10pct);
+    color: var(--lumo-primary-text-color);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.product-preview-live-pill::before {
+
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.product-preview {
+
+    padding-top: 0;
+}
+
+.product-preview-image-frame {
+
+    aspect-ratio: 4 / 3;
+    margin-top: 0;
+    border: 1px solid var(--app-border);
+    border-radius: 10px;
+    background: var(--lumo-contrast-5pct);
+    overflow: hidden;
+    flex: 0 0 auto;
+    width: 100%;
+}
+
+.product-preview-section {
+
+    padding: 14px 0;
+    border-bottom: 1px solid var(--app-border);
+}
+
+.product-preview-section:last-child {
+
+    padding-bottom: 4px;
+    border-bottom: none;
+}
+
+.product-preview-header {
+
+    padding-top: 14px;
+    gap: 4px;
+    padding: 14px 0 8px;
+}
+
+.product-preview-name {
+
+    color: var(--app-text);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+}
+
+.product-preview-category {
+
+    align-self: flex-start;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--app-text-muted);
+    font-size: var(--lumo-font-size-s);
+    font-weight: 500;
+}
+
+.product-preview-group-title {
+
+    margin: 0 0 10px;
+    color: var(--app-text);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.product-preview-price-scroll {
+
+    overflow-x: auto;
+    border: 1px solid var(--app-border);
+    border-radius: 8px;
+    background: var(--app-surface);
+}
+
+.product-preview-price-row-head, .product-preview-price-row {
+
+    box-sizing: border-box;
+    padding: 8px 10px;
+    gap: var(--lumo-space-s);
+}
+
+.product-preview-price-row-head {
+
+    background: var(--lumo-contrast-5pct);
+    border-bottom: 1px solid var(--app-border);
+}
+
+.product-preview-price-row {
+
+    border-bottom: 1px solid var(--app-border);
+}
+
+.product-preview-price-row:last-child {
+
+    border-bottom: none;
+}
+
+.product-preview-price-corner, .product-preview-price-head {
+
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.product-preview-price-variant {
+
+    color: var(--app-text);
+    font-size: var(--lumo-font-size-s);
+}
+
+.product-preview-price-cell {
+
+    color: var(--app-text);
+    font-size: var(--lumo-font-size-s);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.product-preview-description {
+
+    color: var(--app-text-secondary);
+    font-size: var(--lumo-font-size-s);
+    line-height: 1.55;
+}
+
+.product-preview-customization {
+
+    padding: 10px 0;
+}
+
+.product-preview-customization:last-child {
+
+    padding-bottom: 0;
+}
+
+.product-preview-combo-price {
+
+    padding: 2px 0 14px;
+    border-bottom: 1px solid var(--app-border);
+}
+
+.product-preview-combo-price-value {
+
+    color: var(--lumo-primary-text-color);
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+
+.product-preview-combo-host {
+
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.product-preview-combo-group-title {
+
+    display: flex;
+    align-items: baseline;
+    gap: 0;
+}
+
+.product-preview-combo-group-name, .product-preview-combo-group-rule {
+
+    color: var(--app-text);
+    font-size: var(--lumo-font-size-s);
+    font-weight: 700;
+}
+
+.product-preview-range-host {
+
+    display: flex;
+    flex-direction: column;
+}
+
+.product-preview-range-max .product-preview-range-label {
+
+    color: var(--app-text);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+@media (max-width: 900px) {
+
+    .product-preview-topbar {
+
+        padding-bottom: 10px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .product-type-card {
+
+        transition: none;
+    }
+}

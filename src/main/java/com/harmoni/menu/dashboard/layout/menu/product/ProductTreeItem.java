@@ -2,6 +2,7 @@ package com.harmoni.menu.dashboard.layout.menu.product;
 
 import com.harmoni.menu.dashboard.dto.SkuDto;
 import com.harmoni.menu.dashboard.layout.enums.ProductItemType;
+import com.harmoni.menu.dashboard.model.ProductType;
 import lombok.Builder;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -46,4 +47,6 @@ public class ProductTreeItem {
     private List<SkuDto> skus;
     /** Per-tier selling prices keyed by tier id, populated on SKU rows. */
     private Map<Integer, Double> tierPrices;
+    /** Product type, set on product rows so the grid can flag combos. */
+    private ProductType type;
 }

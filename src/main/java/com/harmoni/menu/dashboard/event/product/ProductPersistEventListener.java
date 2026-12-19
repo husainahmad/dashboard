@@ -4,6 +4,7 @@ import com.harmoni.menu.dashboard.component.BroadcastMessage;
 import com.harmoni.menu.dashboard.layout.menu.product.ProductForm;
 import com.harmoni.menu.dashboard.service.data.rest.RestAPIResponse;
 import com.harmoni.menu.dashboard.service.data.rest.RestClientMenuService;
+import com.harmoni.menu.dashboard.util.Messages;
 import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.ComponentEventListener;
 import com.vaadin.flow.component.button.Button;
@@ -45,6 +46,9 @@ public class ProductPersistEventListener extends ProductEventListener implements
         if (!this.getProductForm().getSkuSection().validate()) {
             return;
         }
+        if (!this.getProductForm().validateComboForSave()) {
+            return;
+        }
         this.getProductForm().onSaveStart();
         Mono<RestAPIResponse> call = update
                 ? restClientMenuService.updateProduct(this.populatePayload())
@@ -62,10 +66,12 @@ public class ProductPersistEventListener extends ProductEventListener implements
             return;
         }
         this.getProductForm().onSaveEnd();
+        this.getProductForm().showError(Messages.get("notification.product.saveFailed"));
     }
 
     private void onError(Throwable throwable) {
         log.error("{} product failed", update ? "Update" : "Save", throwable);
         this.getProductForm().onSaveEnd();
+        this.getProductForm().showError(Messages.get("notification.product.saveFailed"));
     }
 }

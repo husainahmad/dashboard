@@ -14,6 +14,7 @@ import com.harmoni.menu.dashboard.layout.ai.AiPageContext;
 import com.harmoni.menu.dashboard.layout.enums.ProductItemType;
 import com.harmoni.menu.dashboard.layout.util.GridSkeleton;
 import com.harmoni.menu.dashboard.layout.util.UiUtil;
+import com.harmoni.menu.dashboard.model.ProductType;
 import com.harmoni.menu.dashboard.service.AuthorizationService;
 import com.harmoni.menu.dashboard.service.data.rest.AsyncRestClientMenuService;
 import com.harmoni.menu.dashboard.service.data.rest.RestAPIResponse;
@@ -235,6 +236,7 @@ public class ProductListView extends AbstractListView implements BroadcastMessag
         addTierPriceColumns();
         productDtoGrid.addComponentColumn(this::applyButton).setHeader(Messages.get(Messages.Keys.GRID_HEADER_ACTION));
         productDtoGrid.getColumns().forEach(productDtoColumn -> productDtoColumn.setAutoWidth(true));
+        freezeIdentityColumn();
     }
 
     private void addBaseColumns() {
@@ -246,12 +248,27 @@ public class ProductListView extends AbstractListView implements BroadcastMessag
     }
 
     /**
+     * Pins the name column while the tier price columns scroll horizontally, so
+     * the operator always knows which product a price belongs to.
+     */
+    private void freezeIdentityColumn() {
+        if (productDtoGrid.getColumns().isEmpty()) {
+            return;
+        }
+        productDtoGrid.getColumns().get(0).setFrozen(true);
+    }
+
+    /**
      * Renders the hierarchy cell: a product row shows its name with a variant
      * count badge, a SKU row shows the variant name.
      *
      * @param item the product or SKU node
      * @return the hierarchy cell component
      */
+    Component applyNameLabelForTest(ProductTreeItem item) {
+        return applyNameLabel(item);
+    }
+
     private Component applyNameLabel(ProductTreeItem item) {
         Span name = new Span(item.getName());
         if (!ProductItemType.PRODUCT.equals(item.getProductItemType())) {
@@ -262,11 +279,35 @@ public class ProductListView extends AbstractListView implements BroadcastMessag
         HorizontalLayout row = new HorizontalLayout(name);
         row.setAlignItems(Alignment.CENTER);
         row.setSpacing(true);
+        if (item.getType() == ProductType.COMBO) {
+            Span comboBadge = new Span(Messages.get("product.comboBadge"));
+            comboBadge.addClassName("product-combo-badge");
+            row.add(comboBadge);
+        }
         int count = item.getSkus() == null ? 0 : item.getSkus().size();
         Span badge = new Span(Messages.get("product.skuCount", count));
         badge.addClassName("product-sku-count");
         row.add(badge);
         return row;
+    }
+
+    /**
+     * Expands every product row on the current page so its SKU prices are
+     * visible without clicking each disclosure toggle.
+     */
+    private void expandAll() {
+        List<ProductTreeItem> roots = productDtoGrid.getTreeData().getRootItems();
+        if (roots.isEmpty()) {
+            return;
+        }
+        productDtoGrid.expand(roots);
+    }
+
+    /**
+     * Collapses every expanded product row on the current page.
+     */
+    private void collapseAll() {
+        productDtoGrid.collapse(productDtoGrid.getTreeData().getRootItems());
     }
 
     private String tierSignature() {
@@ -371,6 +412,27 @@ public class ProductListView extends AbstractListView implements BroadcastMessag
                 this::fetchProducts);
         Button addProduct = UiUtil.addButton(Messages.get(Messages.Keys.ACTION_NEW_PRODUCT), this::onAddProductListener);
         addProduct.setVisible(canEdit);
+        Button resetFilters = new Button(Messages.get("action.resetFilters"), new Icon(VaadinIcon.CLOSE_CIRCLE_O));
+        resetFilters.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
+        resetFilters.addClassName("toolbar-reset-filters");
+        resetFilters.setTooltipText(Messages.get("action.resetFilters"));
+        resetFilters.setAriaLabel(Messages.get("action.resetFilters"));
+        resetFilters.addClickListener(event -> resetFilters());
+
+        Button expandAll = new Button(new Icon(VaadinIcon.PLUS_SQUARE_O));
+        expandAll.setTooltipText(Messages.get("action.expandAll"));
+        expandAll.setAriaLabel(Messages.get("action.expandAll"));
+        expandAll.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
+        expandAll.addClassName("toolbar-grid-action");
+        expandAll.addClickListener(event -> expandAll());
+
+        Button collapseAll = new Button(new Icon(VaadinIcon.MINUS_SQUARE_O));
+        collapseAll.setTooltipText(Messages.get("action.collapseAll"));
+        collapseAll.setAriaLabel(Messages.get("action.collapseAll"));
+        collapseAll.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
+        collapseAll.addClassName("toolbar-grid-action");
+        collapseAll.addClickListener(event -> collapseAll());
+
         Button shortcutsHelpButton = new Button(new Icon(VaadinIcon.QUESTION_CIRCLE_O));
         shortcutsHelpButton.setTooltipText(Messages.get(Messages.Keys.UI_KEYS_TITLE));
         shortcutsHelpButton.setAriaLabel(Messages.get(Messages.Keys.UI_KEYS_TITLE));
@@ -384,10 +446,44 @@ public class ProductListView extends AbstractListView implements BroadcastMessag
         });
 
         HorizontalLayout toolbar = new HorizontalLayout(brandDtoComboBox, categoryDtoComboBox,
-                tierDtoComboBox, filterText, addProduct, shortcutsHelpButton);
+                tierDtoComboBox, filterText, resetFilters, expandAll, collapseAll, addProduct, shortcutsHelpButton);
         toolbar.addClassName(Css.TOOLBAR);
         toolbar.setAlignItems(Alignment.BASELINE);
         return toolbar;
+    }
+
+    /**
+     * Clears the category, tier and search filters back to their widest values
+     * and reloads the list. The brand stays as chosen because it defines the
+     * scope the categories and tiers belong to.
+     */
+    private void resetFilters() {
+        boolean changed = false;
+        if (categoryDtoComboBox.getValue() == null
+                || !Objects.equals(categoryDtoComboBox.getValue().getId(), -1)) {
+            categoryDtoComboBox.setValue(categoryDtos.stream()
+                    .filter(dto -> Objects.equals(dto.getId(), -1))
+                    .findFirst()
+                    .orElse(categoryDtoComboBox.getValue()));
+            changed = true;
+        }
+        if (tierDtoComboBox.getValue() == null
+                || !Objects.equals(tierDtoComboBox.getValue().getId(), -1)) {
+            tierDtoComboBox.setValue(tierDtos.stream()
+                    .filter(dto -> Objects.equals(dto.getId(), -1))
+                    .findFirst()
+                    .orElse(tierDtoComboBox.getValue()));
+            changed = true;
+        }
+        if (filterText.getValue() != null && !filterText.getValue().isBlank()) {
+            filterText.clear();
+            changed = true;
+        }
+        if (changed) {
+            currentPage = 1;
+            persistFilters();
+            fetchProducts();
+        }
     }
 
     /**
@@ -703,6 +799,7 @@ public class ProductListView extends AbstractListView implements BroadcastMessag
                 .categoryName(productDto.getCategoryDto().getName())
                 .productItemType(ProductItemType.PRODUCT)
                 .skus(productDto.getSkuDtos())
+                .type(productDto.getType())
                 .build();
         productDtoTreeData.addItems(null, productTreeItem);
         productDtoTreeData.addItems(productTreeItem, getSkus(productDto));

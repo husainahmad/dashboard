@@ -143,6 +143,26 @@
 
     --lumo-border-radius-l: 12px;
 
+    /* ---------- Interaction ---------- */
+
+    /* Visible keyboard focus ring, shared by every interactive control. */
+    --app-focus-ring:
+        2px solid var(--lumo-primary-color);
+
+    --app-focus-ring-offset:
+        2px;
+
+    /* Minimum pointer target; raised to 44px on touch devices in responsive.css. */
+    --app-touch-target:
+        36px;
+
+    /* Lumo's own focus ring inherits the accent so inputs match the global ring. */
+    --vaadin-focus-ring-color:
+        var(--lumo-primary-color);
+
+    --vaadin-focus-ring-width:
+        2px;
+
     /* ---------- Shadows ---------- */
 
     --app-shadow:

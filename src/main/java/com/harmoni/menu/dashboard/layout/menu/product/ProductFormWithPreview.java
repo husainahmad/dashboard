@@ -78,6 +78,7 @@ public class ProductFormWithPreview extends VerticalLayout {
         setFlexGrow(1, mainLayout);
     }
 
+
     /**
      * Drops the inline {@code width: 100%} that {@code VerticalLayout}'s constructor
      * puts on every instance, so the stylesheet alone describes the column's width.

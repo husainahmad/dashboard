@@ -66,3 +66,41 @@
         display: none;
     }
 }
+
+
+/*
+ * Touch devices: raise every pointer target to the 44px minimum. This is
+ * keyed on pointer coarseness, not viewport width, so a tablet in landscape
+ * gets comfortable targets while a desktop mouse keeps the compact density.
+ */
+@media (pointer: coarse) {
+
+    :root {
+        --app-touch-target: 44px;
+    }
+
+    vaadin-button,
+    vaadin-tab,
+    vaadin-text-field,
+    vaadin-text-area,
+    vaadin-number-field,
+    vaadin-combo-box,
+    vaadin-select,
+    vaadin-date-picker,
+    vaadin-password-field {
+
+        min-height:
+            var(--app-touch-target);
+    }
+
+    vaadin-button[theme~="icon"],
+    .combo-icon-button,
+    .sku-add-button {
+
+        min-width:
+            var(--app-touch-target);
+
+        min-height:
+            var(--app-touch-target);
+    }
+}

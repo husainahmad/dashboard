@@ -1,7 +1,8 @@
 /* ============================================================
    DIALOGS
 
-   Shared vaadin-dialog-overlay polish.
+   Shared vaadin-dialog-overlay polish, the customization picker,
+   the image cropper and the combo selector/group dialogs.
    ============================================================ */
 
 vaadin-dialog-overlay::part(overlay) {
@@ -112,4 +113,285 @@ img.cropper-source {
     max-width: 100%;
 
     max-height: 520px;
+}
+
+
+/* ============================================================
+   COMBO SELECTOR / GROUP DIALOGS
+   ============================================================ */
+
+.combo-selector-dialog
+.combo-selector-scroll {
+
+    flex:
+        1;
+
+    min-height:
+        0;
+
+    max-height:
+        46vh;
+
+    overflow-y:
+        auto;
+
+    padding:
+        var(--lumo-space-s);
+
+    background:
+        var(--lumo-contrast-5pct);
+
+    border:
+        1px solid var(--app-border);
+
+    border-radius:
+        var(--lumo-border-radius-l);
+}
+
+.combo-selector-list {
+
+    gap:
+        var(--lumo-space-s);
+}
+
+.combo-selector-option {
+
+    display:
+        flex;
+
+    width:
+        100%;
+
+    box-sizing:
+        border-box;
+
+    flex-wrap:
+        nowrap;
+
+    align-items:
+        center;
+
+    padding:
+        var(--lumo-space-s) var(--lumo-space-m);
+
+    background:
+        var(--app-surface);
+
+    border:
+        1px solid var(--app-border);
+
+    border-radius:
+        var(--lumo-border-radius-l);
+
+    transition:
+        border-color 140ms ease,
+        box-shadow 140ms ease;
+}
+
+.combo-selector-option:hover,
+.combo-selector-option:focus-within {
+
+    border-color:
+        var(--lumo-primary-color-50pct);
+
+    box-shadow:
+        var(--app-shadow);
+}
+
+.combo-option-info {
+
+    flex:
+        1 1 auto;
+
+    min-width:
+        0;
+}
+
+.combo-option-name {
+
+    color:
+        var(--app-text);
+
+    font-size:
+        var(--lumo-font-size-m);
+
+    font-weight:
+        600;
+
+    overflow-wrap:
+        anywhere;
+}
+
+.combo-option-sku {
+
+    display:
+        inline-flex;
+
+    align-self:
+        flex-start;
+
+    margin-top:
+        3px;
+
+    padding:
+        1px 6px;
+
+    border:
+        1px solid var(--app-border);
+
+    border-radius:
+        4px;
+
+    background:
+        var(--lumo-contrast-5pct);
+
+    color:
+        var(--app-text-muted);
+
+    font-family:
+        ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    font-size:
+        11px;
+
+    line-height:
+        1.5;
+}
+
+.combo-option-price-box {
+
+    flex:
+        0 0 auto;
+
+    align-items:
+        flex-end;
+
+    min-width:
+        96px;
+}
+
+.combo-option-price-tier {
+
+    color:
+        var(--app-text-muted);
+
+    font-size:
+        var(--lumo-font-size-xs);
+
+    font-weight:
+        600;
+
+    text-align:
+        right;
+}
+
+.combo-option-price {
+
+    color:
+        var(--app-text);
+
+    font-size:
+        var(--lumo-font-size-m);
+
+    font-weight:
+        700;
+
+    font-variant-numeric:
+        tabular-nums;
+
+    white-space:
+        nowrap;
+}
+
+.combo-option-select {
+
+    flex:
+        0 0 auto;
+
+    min-height:
+        var(--app-touch-target);
+
+    border-radius:
+        var(--lumo-border-radius-m);
+
+    font-weight:
+        600;
+}
+
+.combo-selector-empty {
+
+    display:
+        flex;
+
+    flex-direction:
+        column;
+
+    align-items:
+        center;
+
+    justify-content:
+        center;
+
+    gap:
+        var(--lumo-space-s);
+
+    min-height:
+        220px;
+
+    padding:
+        var(--lumo-space-xl) var(--lumo-space-m);
+
+    color:
+        var(--app-text-muted);
+
+    text-align:
+        center;
+}
+
+.combo-selector-empty-icon {
+
+    width:
+        32px;
+
+    height:
+        32px;
+
+    color:
+        var(--app-text-muted);
+}
+
+.combo-group-dialog-content {
+
+    gap:
+        var(--lumo-space-m);
+}
+
+.combo-group-dialog-content
+vaadin-text-field,
+.combo-group-dialog-content
+vaadin-integer-field {
+
+    --vaadin-input-field-border-radius:
+        var(--lumo-border-radius-m);
+}
+
+.combo-dialog-error {
+
+    display:
+        block;
+
+    color:
+        var(--lumo-error-text-color);
+
+    font-size:
+        var(--lumo-font-size-s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .combo-selector-option {
+
+        transition:
+            none;
+    }
 }

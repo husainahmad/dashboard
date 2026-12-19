@@ -119,14 +119,53 @@ p {
    ACCESSIBILITY
    ============================================================ */
 
-:focus-visible {
+/*
+ * One focus ring for every interactive element, including the Flow
+ * components whose real control lives in a shadow root. Lumo draws its
+ * own ring from --vaadin-focus-ring-color (set in tokens.css); this covers
+ * native elements and the Flow hosts that are focused directly. The
+ * :where() keeps specificity at zero so component styles can still refine
+ * the outline when they need to.
+ */
+:where(
+        :focus-visible,
+        vaadin-button:focus-visible,
+        vaadin-tab:focus-visible,
+        vaadin-side-nav-item:focus-visible,
+        vaadin-checkbox:focus-visible,
+        vaadin-radio-button:focus-visible,
+        vaadin-text-field:focus-visible,
+        vaadin-text-area:focus-visible,
+        vaadin-number-field:focus-visible,
+        vaadin-select:focus-visible,
+        vaadin-combo-box:focus-visible,
+        vaadin-date-picker:focus-visible,
+        vaadin-password-field:focus-visible) {
 
     outline:
-        2px solid
-        var(--lumo-primary-color);
+        var(--app-focus-ring);
 
     outline-offset:
-        2px;
+        var(--app-focus-ring-offset);
+}
+
+/*
+ * The Flow input hosts expose the real focusable element in their shadow
+ * root, so the host-level ring is invisible. Their internal ring is painted
+ * on ::part(input-field) by Lumo; keep that and drop the host outline so
+ * the two never draw at once.
+ */
+:where(
+        vaadin-text-field:focus-visible,
+        vaadin-text-area:focus-visible,
+        vaadin-number-field:focus-visible,
+        vaadin-select:focus-visible,
+        vaadin-combo-box:focus-visible,
+        vaadin-date-picker:focus-visible,
+        vaadin-password-field:focus-visible) {
+
+    outline:
+        none;
 }
 
 

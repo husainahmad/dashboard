@@ -1,33 +1,32 @@
 /* ============================================================
    PRODUCT FORM
 
-   The form is its own scroll container inside the tab panel:
-   it fills the panel height and scrolls vertically while the
-   action bar stays pinned to the bottom. Spacing is kept tight
-   so the whole form stays compact.
+   The product editor is a two-column layout: ProductForm on the
+   left, ProductPreview on the right. The column, not the form,
+   is the scroll container in the two-column editor (forms.css
+   owns that); standalone the form is absolutely positioned in
+   the tab panel and scrolls itself, with the action bar pinned
+   to the bottom.
 
-   One scroll, not three. The SKU and customization grids are
-   uncapped, so their rows belong to the form's scroll rather
-   than to a scrollbar of their own; they used to be capped at
-   332px and 240px, which put a second and a third scroller in
-   one panel and left the operator scrolling the form while the
-   grid under the cursor stayed put.
+   One scroll, not three: the SKU editor is card-based and the
+   customization grid is uncapped, so they grow with the form's
+   scroll instead of introducing inner scrollbars.
 
-   In the two-column editor the form is position: relative and
-   the column scrolls instead, and the action bar ends the form
-   rather than pinning - see forms.css, which owns that layout.
+   Sections in this file
+   ---------------------
+   1. Form shell and section captions
+   2. Product info fields and type selector
+   3. Product image tile
+   4. Configuration tabs
+   5. SKU & Pricing editor
+   6. Combo Composition builder
+   7. Combo pricing summary
+   8. Action bar and dirty state
+   ============================================================ */
 
-   DOM map
-   -------
-   vaadin-tabsheet
-   └─ product-form  (vaadin-form-layout.form-card + .product-form)
-      ├─ .section-caption                     (span)
-      ├─ vaadin-text-field / combo / textarea
-      ├─ product-image-upload-view  (.upload-tile inside)
-      ├─ .toolbar                    (SKU action bar)
-      ├─ .content > vaadin-grid.sku-grid
-      ├─ .customization-section > vaadin-grid.customization-grid
-      └─ .form-actions               (sticky footer)
+
+/* ============================================================
+   1. FORM SHELL
    ============================================================ */
 
 .product-form {
@@ -41,6 +40,9 @@
      * scroller from chaining). [part=content] is position:relative, so
      * absolute inset:0 pins the form to the exact visible panel area and the
      * height:100% below re-resolves against the scroller instead.
+     *
+     * In the two-column editor forms.css overrides this to position: relative
+     * and releases the form's own overflow, so the column scrolls instead.
      */
 
     position:
@@ -92,22 +94,40 @@
         var(--app-text);
 
     padding:
-        0 var(--lumo-space-m);
+        0 var(--lumo-space-m) var(--lumo-space-s);
+
+    --vaadin-form-layout-row-spacing:
+        var(--lumo-space-s);
 
     --vaadin-form-layout-column-spacing:
         var(--lumo-space-m);
 }
 
+/* The editor wraps the form in its own surface, so the form itself stays
+ * transparent and the outer editor card carries the border above. */
 
-/* ---------- Tab panel framing ---------- */
+.product-editor-layout
+.product-form {
 
-/*
- * The form carries its own surface, so drop the generic panel
- * padding while the product form tab is visible to keep the
- * inset compact. When the form tab is hidden (grid tab active)
- * the default padding is restored. Older browsers without :has()
- * keep the default padding — graceful fallback.
- */
+    padding:
+        0;
+
+    background:
+        transparent;
+
+    border:
+        none;
+
+    border-radius:
+        0;
+
+    box-shadow:
+        none;
+}
+
+/* Drop the generic tab panel padding while the product form tab is visible so
+ * the editor fills the panel. Older browsers without :has() keep the default
+ * padding — graceful fallback. */
 
 .list-view
 vaadin-tabsheet:has(.product-form:not([hidden]))::part(content) {
@@ -116,17 +136,23 @@ vaadin-tabsheet:has(.product-form:not([hidden]))::part(content) {
         var(--lumo-space-s);
 }
 
-
-/* ---------- Section captions ---------- */
-
 .product-form
 .section-caption {
+
+    display:
+        block;
 
     align-self:
         stretch;
 
-    margin-top:
-        var(--lumo-space-s);
+    margin:
+        0;
+
+    padding:
+        14px 0 10px;
+
+    color:
+        var(--app-text-secondary);
 
     font-size:
         var(--lumo-font-size-xs);
@@ -140,31 +166,19 @@ vaadin-tabsheet:has(.product-form:not([hidden]))::part(content) {
     text-transform:
         uppercase;
 
-    color:
-        var(--app-text-secondary);
-
     border-bottom:
         1px solid var(--app-border);
-
-    padding-block:
-        var(--lumo-space-xs);
 }
 
 .product-form
 .section-caption:first-of-type {
 
     margin-top:
-        var(--lumo-space-m);
+        var(--lumo-space-s);
 }
 
-
-/* ---------- Toolbars inside the form ---------- */
-
-/*
- * Remove the standalone toolbar card chrome; the form itself is
- * the card, toolbars are bare rows (the sticky footer re-adds
- * its own background/border below).
- */
+/* Toolbars inside the form are bare rows; the sticky footer re-adds its own
+ * background and border. */
 
 .product-form .toolbar {
 
@@ -184,8 +198,378 @@ vaadin-tabsheet:has(.product-form:not([hidden]))::part(content) {
         var(--lumo-space-s);
 }
 
+@media (max-width: 720px) {
 
-/* ---------- Upload tile ---------- */
+    .product-form {
+
+        padding:
+            0 var(--lumo-space-s) var(--lumo-space-s);
+    }
+}
+
+
+/* ============================================================
+   2. PRODUCT INFO FIELDS
+   ============================================================ */
+
+.product-form .product-info-grid {
+
+    width:
+        100%;
+
+    margin-top:
+        14px;
+
+    --vaadin-form-layout-row-spacing:
+        12px;
+
+    --vaadin-form-layout-column-spacing:
+        12px;
+}
+
+.product-field-label {
+
+    display:
+        block;
+
+    margin-bottom:
+        5px;
+
+    color:
+        var(--app-text-secondary);
+
+    font-size:
+        var(--lumo-font-size-xs);
+
+    font-weight:
+        600;
+}
+
+.product-form
+.product-field {
+
+    --vaadin-input-field-border-radius:
+        var(--lumo-border-radius-m);
+}
+
+.product-info-grid vaadin-text-field,
+.product-info-grid vaadin-text-area,
+.product-info-grid vaadin-combo-box {
+
+    --vaadin-input-field-border-radius:
+        var(--lumo-border-radius-m);
+}
+
+.product-info-grid vaadin-text-field::part(input-field),
+.product-info-grid vaadin-text-area::part(input-field),
+.product-info-grid vaadin-combo-box::part(input-field) {
+
+    background:
+        var(--lumo-contrast-5pct);
+
+    border:
+        1px solid var(--app-border);
+}
+
+/* ---------- Product type selector ---------- */
+
+.product-form
+.product-type-selector {
+
+    display:
+        grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    gap:
+        12px;
+
+    width:
+        100%;
+
+    box-sizing:
+        border-box;
+
+    padding:
+        0;
+
+    background:
+        transparent;
+
+    border:
+        none;
+
+    border-radius:
+        0;
+}
+
+.product-type-card {
+
+    position:
+        relative;
+
+    display:
+        flex;
+
+    align-items:
+        center;
+
+    gap:
+        12px;
+
+    min-height:
+        74px;
+
+    padding:
+        12px 14px;
+
+    box-sizing:
+        border-box;
+
+    background:
+        var(--app-surface);
+
+    border:
+        1px solid var(--app-border);
+
+    border-radius:
+        var(--lumo-border-radius-l);
+
+    transition:
+        border-color 140ms ease,
+        background 140ms ease;
+}
+
+.product-type-card:hover {
+
+    border-color:
+        var(--app-border-strong);
+}
+
+.product-type-card.selected {
+
+    background:
+        var(--lumo-primary-color-10pct);
+
+    border-color:
+        var(--lumo-primary-color);
+
+    box-shadow:
+        inset 0 0 0 1px var(--lumo-primary-color);
+}
+
+.product-type-card:focus-within {
+
+    outline:
+        var(--app-focus-ring);
+
+    outline-offset:
+        var(--app-focus-ring-offset);
+}
+
+.product-type-card-icon-box {
+
+    display:
+        flex;
+
+    align-items:
+        center;
+
+    justify-content:
+        center;
+
+    width:
+        38px;
+
+    height:
+        38px;
+
+    flex:
+        0 0 38px;
+
+    border-radius:
+        8px;
+
+    background:
+        var(--lumo-contrast-5pct);
+
+    color:
+        var(--app-text-secondary);
+}
+
+.product-type-card.selected .product-type-card-icon-box {
+
+    background:
+        transparent;
+
+    color:
+        var(--lumo-primary-text-color);
+}
+
+.product-type-card-icon {
+
+    width:
+        22px;
+
+    height:
+        22px;
+}
+
+.product-type-card-text {
+
+    flex:
+        1;
+
+    min-width:
+        0;
+}
+
+.product-type-card-title {
+
+    color:
+        var(--app-text);
+
+    font-size:
+        var(--lumo-font-size-s);
+
+    font-weight:
+        700;
+
+    line-height:
+        1.3;
+}
+
+.product-type-card-subtitle {
+
+    margin-top:
+        2px;
+
+    color:
+        var(--app-text-muted);
+
+    font-size:
+        var(--lumo-font-size-xs);
+
+    line-height:
+        1.35;
+}
+
+.product-type-card-radio {
+
+    position:
+        relative;
+
+    width:
+        18px;
+
+    height:
+        18px;
+
+    flex:
+        0 0 18px;
+
+    margin-left:
+        auto;
+
+    border:
+        2px solid var(--app-border-strong);
+
+    border-radius:
+        50%;
+}
+
+.product-type-card.selected .product-type-card-radio {
+
+    border-color:
+        var(--lumo-primary-color);
+}
+
+.product-type-card.selected .product-type-card-radio::after {
+
+    content:
+        "";
+
+    position:
+        absolute;
+
+    inset:
+        3px;
+
+    border-radius:
+        50%;
+
+    background:
+        var(--lumo-primary-color);
+}
+
+.product-type-control {
+
+    position:
+        absolute;
+
+    inset:
+        0;
+
+    width:
+        100%;
+
+    height:
+        100%;
+
+    margin:
+        0;
+
+    padding:
+        0;
+
+    opacity:
+        0;
+
+    cursor:
+        pointer;
+
+    z-index:
+        2;
+}
+
+@media (max-width: 720px) {
+
+    .product-type-selector {
+
+        grid-template-columns:
+            1fr;
+    }
+}
+
+
+/* ============================================================
+   3. PRODUCT IMAGE TILE
+   ============================================================ */
+
+.product-form .product-image-field {
+
+    width:
+        100%;
+}
+
+.product-image-field-label {
+
+    display:
+        block;
+
+    margin-bottom:
+        5px;
+
+    color:
+        var(--app-text-secondary);
+
+    font-size:
+        var(--lumo-font-size-xs);
+
+    font-weight:
+        600;
+}
 
 .upload-tile {
 
@@ -221,91 +605,166 @@ vaadin-tabsheet:has(.product-form:not([hidden]))::part(content) {
         var(--lumo-primary-color-5pct);
 }
 
+.product-form .product-image-field .upload-tile {
 
-/* ---------- SKU grid ---------- */
+    display:
+        flex;
 
-/*
- * No max-height: the grid grows to fit its rows and the form scrolls.
- *
- * It used to be capped at 332px so the grid would scroll inside itself and keep the
- * form a predictable height. That put two scrollbars in one panel - the grid's and the
- * form's - and the inner one was the one under the operator's cursor, so scrolling the
- * form moved the page while the grid stayed put, and the rows past the cap were only
- * reachable by finding the grid's own scrollbar. The form already scrolls, so the cap
- * bought nothing but a second scroll target.
- *
- * The grid is flat inside the form card, so the generic grid card chrome is removed.
- */
+    flex-wrap:
+        wrap;
 
-.product-form
-.content
-vaadin-grid.sku-grid {
+    align-items:
+        center;
+
+    gap:
+        12px;
+
+    min-height:
+        96px;
+
+    padding:
+        10px 12px;
 
     background:
-        transparent;
+        var(--lumo-contrast-5pct);
 
     border:
-        none;
+        1px dashed var(--app-border-strong);
 
-    box-shadow:
-        none;
-
-    padding:
-        0;
+    border-radius:
+        10px;
 }
 
+.product-form .product-image-field .product-image-thumbnail {
 
-/* ---------- Sticky action bar ---------- */
+    width:
+        72px;
 
-/*
- * Pinned to the bottom of the form's own scroll container.
- * !important on the horizontal negative margins is required:
- * vaadin-form-layout writes a 0px inline start/end margin on
- * row-edge items in _updateLayout(), and its shadow ::slotted
- * rule also adds column-spacing margins.
- */
+    height:
+        72px;
 
-.product-form
-.form-actions {
+    border-radius:
+        8px;
 
-    position:
-        sticky;
-
-    bottom:
-        0;
-
-    z-index:
-        10;
-
-    margin-inline:
-        calc(-1 * var(--lumo-space-m)) !important;
-
-    margin-top:
-        var(--lumo-space-s);
-
-    padding:
-        var(--lumo-space-xs) var(--lumo-space-m);
+    overflow:
+        hidden;
 
     background:
         var(--app-surface);
 
-    border-top:
+    border:
         1px solid var(--app-border);
+}
 
-    box-shadow:
-        0 -6px 14px -8px rgba(0, 0, 0, 0.12);
+.product-form .product-image-field .product-image-thumbnail img {
+
+    width:
+        72px;
+
+    height:
+        72px;
+
+    object-fit:
+        cover;
+
+    border-radius:
+        8px;
+}
+
+.product-form .product-image-field .upload-labels {
+
+    min-width:
+        120px;
+
+    flex:
+        1 1 160px;
+}
+
+.product-form .product-image-field .upload-file-hint {
+
+    color:
+        var(--app-text-secondary);
+
+    font-size:
+        var(--lumo-font-size-xs);
+
+    font-weight:
+        500;
+}
+
+.product-form .product-image-field .upload-actions {
+
+    display:
+        flex;
+
+    align-items:
+        center;
+
+    gap:
+        6px;
+
+    margin-left:
+        auto;
+}
+
+.product-form .product-image-field vaadin-upload {
+
+    --vaadin-upload-border:
+        none;
+}
+
+.product-form .product-image-field vaadin-upload::part(primary-buttons) {
+
+    display:
+        flex;
+
+    flex-direction:
+        column-reverse;
+
+    align-items:
+        flex-end;
+
+    gap:
+        4px;
+}
+
+.product-form .product-image-field vaadin-upload::part(drop-label) {
+
+    color:
+        var(--app-text-muted);
+
+    font-size:
+        var(--lumo-font-size-xs);
+
+    margin:
+        0;
+}
+
+.product-form .product-image-field vaadin-upload::part(drop-label-icon) {
+
+    display:
+        none;
+}
+
+.product-form .product-image-field vaadin-upload vaadin-button {
+
+    border-radius:
+        8px;
+
+    min-height:
+        34px;
+
+    font-size:
+        var(--lumo-font-size-xs);
+
+    font-weight:
+        600;
 }
 
 
-/* ---------- Nested SKU / Customization tab sheet ---------- */
-
-/*
- * The form is its own scroll container, so the inner sheet must size to its
- * content; a height:100% sheet would push the action bar out of reach.
- * ::part(content) padding is dropped because the form card already insets its
- * rows. The .content wrapper around the SKU grid is kept, so the grid styling
- * above still applies through the descendant selectors.
- */
+/* ============================================================
+   4. CONFIGURATION TABS
+   ============================================================ */
 
 .product-form
 vaadin-tabsheet {
@@ -321,35 +780,1436 @@ vaadin-tabsheet::part(content) {
         0;
 }
 
+.product-form
+vaadin-tabsheet.product-config-tabs {
 
-/* ---------- SKU tier price alignment ---------- */
+    margin-top:
+        14px;
 
-vaadin-number-field.tier-price-field {
+    border:
+        none;
 
-    width:
-        104px;
+    border-radius:
+        0;
+
+    background:
+        transparent;
+
+    overflow:
+        visible;
+
+    --_lumo-tab-marker-display:
+        none;
 }
 
-vaadin-number-field.tier-price-field
-input[slot="input"] {
+.product-form
+vaadin-tabsheet.product-config-tabs::part(tabs-container) {
 
-    text-align:
-        right;
+    padding:
+        0 0 0 2px;
 
-    font-variant-numeric:
-        tabular-nums;
+    gap:
+        4px;
+
+    background:
+        transparent;
+
+    border-bottom:
+        none;
 }
 
-/* ---------- Dirty state ---------- */
+.product-form
+vaadin-tabsheet.product-config-tabs vaadin-tabs {
 
-.product-dirty-label {
+    background:
+        transparent;
+}
+
+.product-form
+vaadin-tabsheet.product-config-tabs vaadin-tab {
+
+    min-width:
+        132px;
+
+    max-width:
+        none;
+
+    min-height:
+        38px;
+
+    padding:
+        0 14px;
+
+    margin:
+        0;
+
+    background:
+        var(--lumo-contrast-5pct);
+
+    color:
+        var(--app-text-muted);
+
+    border:
+        1px solid transparent;
+
+    border-radius:
+        8px 8px 0 0;
 
     font-size:
         var(--lumo-font-size-s);
 
     font-weight:
         600;
+}
+
+.product-form
+vaadin-tabsheet.product-config-tabs vaadin-tab::before,
+.product-form
+vaadin-tabsheet.product-config-tabs vaadin-tab::after {
+
+    display:
+        none !important;
+}
+
+.product-form
+vaadin-tabsheet.product-config-tabs vaadin-tab[selected] {
+
+    background:
+        var(--app-surface);
 
     color:
+        var(--app-text);
+
+    border-color:
+        var(--app-border);
+
+    border-bottom-color:
+        transparent;
+
+    box-shadow:
+        inset 0 -2px 0 var(--lumo-primary-color);
+}
+
+.product-form
+vaadin-tabsheet.product-config-tabs::part(content) {
+
+    margin-top:
+        -1px;
+
+    padding:
+        14px;
+
+    background:
+        var(--app-surface);
+
+    border:
+        1px solid var(--app-border);
+
+    border-radius:
+        0 10px 10px 10px;
+}
+
+.config-panel {
+
+    width:
+        100%;
+}
+
+
+/* ============================================================
+   5. SKU & PRICING EDITOR
+
+   Card-based variant editor: one card per SKU, tier prices wrap in a
+   responsive grid instead of forcing a horizontally scrolled table.
+   ============================================================ */
+
+.sku-panel {
+
+    display:
+        flex;
+
+    flex-direction:
+        column;
+
+    gap:
+        var(--lumo-space-m);
+}
+
+.sku-section {
+
+    display:
+        flex;
+
+    flex-direction:
+        column;
+
+    gap:
+        12px;
+
+    width:
+        100%;
+}
+
+.sku-section-header {
+
+    display:
+        flex;
+
+    align-items:
+        flex-start;
+
+    justify-content:
+        space-between;
+
+    flex-wrap:
+        wrap;
+
+    gap:
+        12px;
+
+    width:
+        100%;
+}
+
+.sku-section-heading {
+
+    display:
+        flex;
+
+    flex-direction:
+        column;
+
+    gap:
+        2px;
+
+    min-width:
+        0;
+
+    flex:
+        1 1 220px;
+}
+
+.sku-section-title {
+
+    color:
+        var(--app-text);
+
+    font-size:
+        var(--lumo-font-size-m);
+
+    font-weight:
+        700;
+
+    line-height:
+        1.25;
+}
+
+.sku-section-hint {
+
+    color:
+        var(--app-text-muted);
+
+    font-size:
+        var(--lumo-font-size-xs);
+
+    line-height:
+        1.45;
+}
+
+.sku-add-button {
+
+    flex:
+        0 0 auto;
+
+    min-height:
+        var(--app-touch-target);
+
+    border:
+        1px dashed var(--app-border-strong);
+
+    border-radius:
+        8px;
+
+    background:
+        var(--app-surface);
+
+    color:
+        var(--lumo-primary-text-color);
+
+    font-size:
+        var(--lumo-font-size-s);
+
+    font-weight:
+        600;
+}
+
+.sku-add-button:hover {
+
+    background:
+        var(--lumo-primary-color-10pct);
+
+    border-color:
+        var(--lumo-primary-color);
+}
+
+.sku-list {
+
+    display:
+        flex;
+
+    flex-direction:
+        column;
+
+    gap:
+        10px;
+
+    width:
+        100%;
+}
+
+.sku-card {
+
+    display:
+        flex;
+
+    flex-direction:
+        column;
+
+    gap:
+        12px;
+
+    width:
+        100%;
+
+    box-sizing:
+        border-box;
+
+    padding:
+        14px;
+
+    background:
+        var(--app-surface);
+
+    border:
+        1px solid var(--app-border);
+
+    border-radius:
+        10px;
+}
+
+.sku-card:focus-within {
+
+    border-color:
+        var(--app-border-strong);
+}
+
+.sku-card-header {
+
+    display:
+        flex;
+
+    align-items:
+        center;
+
+    justify-content:
+        space-between;
+
+    gap:
+        8px;
+
+    width:
+        100%;
+}
+
+.sku-card-title {
+
+    color:
+        var(--app-text-secondary);
+
+    font-size:
+        var(--lumo-font-size-s);
+
+    font-weight:
+        700;
+}
+
+.sku-card-fields {
+
+    display:
+        grid;
+
+    grid-template-columns:
+        repeat(auto-fit, minmax(190px, 1fr));
+
+    gap:
+        10px 12px;
+
+    width:
+        100%;
+}
+
+.sku-field {
+
+    width:
+        100%;
+}
+
+.sku-price-grid {
+
+    display:
+        grid;
+
+    grid-template-columns:
+        repeat(auto-fit, minmax(150px, 1fr));
+
+    gap:
+        10px;
+
+    width:
+        100%;
+}
+
+.sku-price-field {
+
+    width:
+        100%;
+}
+
+.sku-card-base {
+
+    background:
+        var(--lumo-contrast-5pct);
+}
+
+.sku-card-base
+vaadin-text-field::part(input-field),
+.sku-card-base
+vaadin-number-field::part(input-field) {
+
+    background:
+        var(--app-surface);
+}
+
+
+/* ============================================================
+   6. COMBO COMPOSITION BUILDER
+   ============================================================ */
+
+.combo-section {
+
+    display:
+        flex;
+
+    flex-direction:
+        column;
+
+    gap:
+        6px;
+
+    width:
+        100%;
+}
+
+.combo-groups {
+
+    display:
+        flex;
+
+    flex-direction:
+        column;
+
+    gap:
+        10px;
+
+    width:
+        100%;
+}
+
+.combo-groups-toolbar {
+
+    padding:
+        0 0 4px;
+}
+
+.combo-groups-title {
+
+    color:
+        var(--app-text);
+
+    font-size:
+        var(--lumo-font-size-s);
+
+    font-weight:
+        700;
+}
+
+.combo-add-group {
+
+    align-self:
+        flex-start;
+
+    min-height:
+        var(--app-touch-target);
+
+    border-radius:
+        8px;
+
+    font-size:
+        var(--lumo-font-size-xs);
+
+    font-weight:
+        700;
+}
+
+/* ---------- Group card ---------- */
+
+.combo-group-card {
+
+    width:
+        100%;
+
+    box-sizing:
+        border-box;
+
+    background:
+        var(--app-surface);
+
+    border:
+        1px solid var(--app-border);
+
+    border-radius:
+        10px;
+
+    overflow:
+        hidden;
+
+    box-shadow:
+        none;
+}
+
+.combo-group-card:hover {
+
+    border-color:
+        var(--app-border-strong);
+}
+
+.combo-group-header {
+
+    padding:
+        10px 12px;
+
+    background:
+        transparent;
+
+    gap:
+        12px;
+}
+
+.combo-group-card.expanded
+.combo-group-header {
+
+    border-bottom:
+        1px solid var(--app-border);
+}
+
+.combo-group-leading {
+
+    display:
+        flex;
+
+    align-items:
+        center;
+
+    justify-content:
+        center;
+
+    width:
+        54px;
+
+    height:
+        44px;
+
+    flex:
+        0 0 54px;
+
+    overflow:
+        hidden;
+
+    background:
+        var(--app-surface);
+
+    border:
+        1px solid var(--app-border);
+
+    border-radius:
+        8px;
+}
+
+.combo-group-leading-image {
+
+    width:
+        100%;
+
+    height:
+        100%;
+
+    object-fit:
+        cover;
+}
+
+.combo-group-leading-icon {
+
+    width:
+        20px;
+
+    height:
+        20px;
+
+    color:
+        var(--app-text-muted);
+}
+
+.combo-group-title {
+
+    min-width:
+        0;
+}
+
+.combo-group-title-line {
+
+    gap:
+        8px;
+
+    flex-wrap:
+        wrap;
+}
+
+.combo-group-name {
+
+    font-size:
+        var(--lumo-font-size-s);
+
+    font-weight:
+        700;
+}
+
+.combo-badge {
+
+    display:
+        inline-flex;
+
+    align-items:
+        center;
+
+    padding:
+        1px 7px;
+
+    border-radius:
+        999px;
+
+    font-size:
+        10px;
+
+    font-weight:
+        700;
+}
+
+.combo-badge.required {
+
+    background:
+        var(--lumo-primary-color);
+
+    color:
+        var(--lumo-primary-contrast-color);
+}
+
+.combo-badge.optional {
+
+    background:
+        var(--lumo-contrast-10pct);
+
+    color:
+        var(--app-text-muted);
+}
+
+.combo-group-rule-line {
+
+    gap:
+        6px;
+
+    flex-wrap:
+        wrap;
+}
+
+.combo-group-rule {
+
+    color:
+        var(--app-text-muted);
+
+    font-size:
+        11px;
+
+    font-weight:
+        500;
+}
+
+.combo-group-rule::after {
+
+    content:
+        "\00b7";
+
+    margin-left:
+        6px;
+
+    color:
+        var(--app-text-muted);
+}
+
+.combo-group-count {
+
+    color:
+        var(--app-text-muted);
+
+    font-size:
+        11px;
+}
+
+.combo-group-preview {
+
+    gap:
+        4px;
+
+    margin-left:
+        auto;
+}
+
+.combo-group-thumb {
+
+    display:
+        flex;
+
+    align-items:
+        center;
+
+    justify-content:
+        center;
+
+    width:
+        34px;
+
+    height:
+        30px;
+
+    overflow:
+        hidden;
+
+    background:
+        var(--app-surface);
+
+    border:
+        1px solid var(--app-border);
+
+    border-radius:
+        6px;
+}
+
+.combo-group-thumb-image {
+
+    width:
+        100%;
+
+    height:
+        100%;
+
+    object-fit:
+        cover;
+}
+
+.combo-group-thumb-icon {
+
+    width:
+        14px;
+
+    height:
+        14px;
+
+    color:
+        var(--app-text-muted);
+}
+
+.combo-group-more {
+
+    padding:
+        4px 7px;
+
+    border-radius:
+        6px;
+
+    background:
+        var(--app-surface);
+
+    border:
+        1px solid var(--app-border);
+
+    color:
+        var(--app-text-secondary);
+
+    font-size:
+        10px;
+
+    font-weight:
+        600;
+
+    white-space:
+        nowrap;
+}
+
+.combo-group-available {
+
+    display:
+        none;
+}
+
+.combo-group-actions {
+
+    gap:
+        2px;
+
+    flex-shrink:
+        0;
+}
+
+.combo-icon-button {
+
+    width:
+        28px;
+
+    height:
+        28px;
+
+    padding:
+        0;
+
+    border-radius:
+        6px;
+
+    color:
+        var(--app-text-muted);
+}
+
+.combo-icon-button:hover {
+
+    background:
+        var(--lumo-contrast-10pct);
+
+    color:
+        var(--app-text);
+}
+
+.combo-icon-button:focus-visible {
+
+    outline:
+        var(--app-focus-ring);
+
+    outline-offset:
+        1px;
+}
+
+.combo-group-body {
+
+    padding:
+        10px 12px 12px;
+
+    border-top:
+        none;
+}
+
+/* ---------- Component rows ---------- */
+
+.combo-component-row {
+
+    display:
+        flex;
+
+    width:
+        100%;
+
+    box-sizing:
+        border-box;
+
+    flex-wrap:
+        nowrap;
+
+    align-items:
+        center;
+
+    gap:
+        var(--lumo-space-s);
+
+    margin-top:
+        8px;
+
+    padding:
+        10px 12px;
+
+    background:
+        var(--app-surface);
+
+    border:
+        1px solid var(--app-border);
+
+    border-radius:
+        8px;
+}
+
+.combo-component-row:hover,
+.combo-component-row:focus-within {
+
+    border-color:
+        var(--app-border-strong);
+}
+
+.combo-component-info {
+
+    flex:
+        1 1 auto;
+
+    min-width:
+        0;
+
+    max-width:
+        none;
+
+    order:
+        initial;
+}
+
+.combo-component-name {
+
+    color:
+        var(--app-text);
+
+    font-weight:
+        600;
+
+    overflow-wrap:
+        anywhere;
+}
+
+.combo-component-sku {
+
+    display:
+        inline-flex;
+
+    align-self:
+        flex-start;
+
+    margin-top:
+        3px;
+
+    padding:
+        1px 5px;
+
+    border-radius:
+        4px;
+
+    background:
+        var(--lumo-contrast-5pct);
+
+    border:
+        none;
+
+    color:
+        var(--app-text-muted);
+
+    font-size:
+        11px;
+}
+
+.combo-field-box {
+
+    flex:
+        0 0 auto;
+
+    order:
+        initial;
+}
+
+.combo-field-caption {
+
+    display:
+        block;
+
+    margin-bottom:
+        2px;
+
+    color:
+        var(--app-text-muted);
+
+    font-size:
+        var(--lumo-font-size-xs);
+
+    font-weight:
+        600;
+}
+
+.combo-component-actions {
+
+    order:
+        initial;
+
+    margin-left:
+        auto;
+
+    flex:
+        0 0 auto;
+
+    flex-shrink:
+        0;
+
+    gap:
+        2px;
+}
+
+.combo-add-component {
+
+    width:
+        100%;
+
+    min-height:
+        var(--app-touch-target);
+
+    margin-top:
+        var(--lumo-space-s);
+
+    padding:
+        var(--lumo-space-xs) var(--lumo-space-m);
+
+    justify-content:
+        center;
+
+    border-radius:
+        8px;
+
+    background:
+        var(--app-surface);
+
+    border:
+        1px dashed var(--app-border-strong);
+
+    color:
+        var(--lumo-primary-text-color);
+
+    font-size:
+        var(--lumo-font-size-s);
+
+    font-weight:
+        600;
+}
+
+.combo-add-component:hover {
+
+    background:
+        var(--lumo-primary-color-10pct);
+
+    border-color:
+        var(--lumo-primary-color);
+}
+
+/* ---------- Empty states ---------- */
+
+.combo-empty,
+.combo-group-empty {
+
+    display:
+        flex;
+
+    flex-direction:
+        column;
+
+    align-items:
+        center;
+
+    justify-content:
+        center;
+
+    gap:
+        4px;
+
+    width:
+        100%;
+
+    box-sizing:
+        border-box;
+
+    padding:
+        24px 16px;
+
+    background:
+        var(--app-surface);
+
+    border:
+        1px dashed var(--app-border-strong);
+
+    border-radius:
+        10px;
+
+    text-align:
+        center;
+}
+
+.combo-empty {
+
+    min-height:
+        280px;
+
+    margin-top:
+        0;
+}
+
+.combo-group-empty {
+
+    margin-top:
+        var(--lumo-space-xs);
+}
+
+.combo-empty-icon,
+.combo-group-empty-icon {
+
+    width:
+        24px;
+
+    height:
+        24px;
+
+    padding:
+        0;
+
+    margin-bottom:
+        4px;
+
+    color:
+        var(--app-text-muted);
+}
+
+.combo-empty-title,
+.combo-group-empty-title {
+
+    color:
+        var(--app-text);
+
+    font-size:
+        var(--lumo-font-size-s);
+
+    font-weight:
+        700;
+}
+
+.combo-empty-hint,
+.combo-group-empty-hint {
+
+    max-width:
+        420px;
+
+    color:
+        var(--app-text-muted);
+
+    font-size:
+        var(--lumo-font-size-xs);
+
+    line-height:
+        1.45;
+}
+
+@media (max-width: 720px) {
+
+    .combo-group-header {
+
+        flex-wrap:
+            wrap;
+    }
+}
+
+
+/* ============================================================
+   7. COMBO PRICING SUMMARY
+   ============================================================ */
+
+.combo-pricing-summary {
+
+    width:
+        100%;
+
+    box-sizing:
+        border-box;
+
+    margin-top:
+        var(--lumo-space-s);
+
+    padding:
+        12px 14px;
+
+    background:
+        var(--app-surface);
+
+    border:
+        1px solid var(--app-border);
+
+    border-radius:
+        10px;
+}
+
+.sku-panel .combo-pricing-summary {
+
+    margin-top:
+        0;
+}
+
+.combo-pricing-title {
+
+    display:
+        block;
+
+    margin-bottom:
+        var(--lumo-space-xs);
+
+    color:
+        var(--app-text-secondary);
+
+    font-size:
+        var(--lumo-font-size-xs);
+
+    font-weight:
+        700;
+
+    letter-spacing:
+        0.04em;
+
+    text-transform:
+        uppercase;
+}
+
+.combo-pricing-figures {
+
+    flex-wrap:
+        wrap;
+
+    gap:
+        var(--lumo-space-m);
+}
+
+.combo-pricing-figure {
+
+    flex:
+        1 1 120px;
+
+    min-width:
+        110px;
+
+    padding:
+        8px 10px;
+
+    background:
+        var(--lumo-contrast-5pct);
+
+    border:
+        none;
+
+    border-radius:
+        8px;
+}
+
+.combo-pricing-caption {
+
+    display:
+        block;
+
+    color:
+        var(--app-text-muted);
+
+    font-size:
+        var(--lumo-font-size-xs);
+}
+
+.combo-pricing-value {
+
+    display:
+        block;
+
+    margin-top:
+        2px;
+
+    color:
+        var(--app-text);
+
+    font-size:
+        15px;
+
+    font-weight:
+        700;
+
+    font-variant-numeric:
+        tabular-nums;
+}
+
+.combo-pricing-note {
+
+    display:
+        block;
+
+    margin-top:
+        var(--lumo-space-xs);
+
+    color:
+        var(--app-text-muted);
+
+    font-size:
+        var(--lumo-font-size-xs);
+}
+
+
+/* ============================================================
+   8. ACTION BAR AND DIRTY STATE
+   ============================================================ */
+
+.product-form
+.form-actions {
+
+    position:
+        sticky;
+
+    bottom:
+        0;
+
+    z-index:
+        10;
+
+    /* !important on the horizontal margins is required: vaadin-form-layout
+     * writes a 0px inline start/end margin on row-edge items, and its shadow
+     * ::slotted rule also adds column-spacing margins. */
+    margin-inline:
+        0 !important;
+
+    margin-top:
+        var(--lumo-space-m);
+
+    padding:
+        10px 0 0;
+
+    background:
+        transparent;
+
+    border-top:
+        1px solid var(--app-border);
+
+    box-shadow:
+        none;
+
+    gap:
+        var(--lumo-space-s);
+}
+
+.product-editor-layout
+.product-form
+.form-actions {
+
+    margin-top:
+        12px !important;
+
+    padding:
+        8px 0 2px;
+
+    background:
+        transparent;
+
+    border:
+        none;
+
+    border-top:
+        1px solid var(--app-border);
+
+    border-radius:
+        0;
+
+    box-shadow:
+        none;
+}
+
+.product-editor-layout
+.product-form
+.form-actions
+vaadin-button {
+
+    min-height:
+        36px;
+
+    border-radius:
+        8px;
+
+    font-size:
+        var(--lumo-font-size-s);
+
+    font-weight:
+        600;
+}
+
+.product-dirty-label {
+
+    display:
+        inline-flex;
+
+    align-items:
+        center;
+
+    gap:
+        6px;
+
+    padding:
+        3px 9px;
+
+    border-radius:
+        999px;
+
+    background:
+        var(--lumo-warning-color-10pct, rgba(245, 158, 11, 0.12));
+
+    color:
+        var(--app-text-secondary);
+
+    font-size:
+        var(--lumo-font-size-xs);
+
+    font-weight:
+        600;
+}
+
+.product-dirty-label::before {
+
+    content:
+        "";
+
+    width:
+        6px;
+
+    height:
+        6px;
+
+    border-radius:
+        50%;
+
+    background:
         var(--app-accent);
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    .product-type-card,
+    .combo-group-card,
+    .combo-component-row,
+    .combo-icon-button {
+
+        transition:
+            none;
+    }
 }

@@ -152,14 +152,17 @@ public class TierDetailCard extends VerticalLayout implements UnsavedChangesAwar
 
     private TierPanel panel(TierDto tier) {
         TierTypeDto type = tier.getType() == null ? TierTypeDto.PRICE : tier.getType();
+        // The panels take a readOnly flag, not the edit permission; passing
+        // canEdit directly inverted the controls (hidden when editable).
+        boolean readOnly = !canEdit;
         return switch (type) {
             case SERVICE -> new TierServicePanel(asyncRestClientOrganizationService,
-                    restClientOrganizationService, tier, this::handleSaved, canEdit);
+                    restClientOrganizationService, tier, this::handleSaved, readOnly);
             case MENU -> new TierMenuPanel(asyncRestClientMenuService,
                     asyncRestClientOrganizationService, restClientOrganizationService, tier,
-                    this::handleSaved, canEdit);
+                    this::handleSaved, readOnly);
             default -> new TierPricePanel(asyncRestClientMenuService, restClientMenuService,
-                    tier, this::handleSaved, canEdit);
+                    tier, this::handleSaved, readOnly);
         };
     }
 

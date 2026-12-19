@@ -55,6 +55,8 @@ final class TierPriceCell extends NumberField {
         setPlaceholder("0");
         setMin(0);
         setWidth("7em");
+        setStep(500);
+        setPrefixComponent(new Span(Messages.get("sku.price.currency")));
         setTitle(Messages.get("label.priceHint"));
         UiUtil.guardShortcutField(typingFields, this);
 
@@ -141,12 +143,12 @@ final class TierPriceCell extends NumberField {
         saving = false;
         setEnabled(true);
         removeClassName(Css.PRICE_SAVING);
+        removeClassName(Css.PRICE_ERROR);
         addClassName(Css.PRICE_SAVED);
         UiUtil.flash(this, Css.PRICE_SAVED, 1200);
         if (productTreeItem.getTierPrices() == null) {
             productTreeItem.setTierPrices(new HashMap<>());
         }
         productTreeItem.getTierPrices().put(tierId, committed);
-        UiUtil.success(Messages.get("notification.price.updated"));
     }
 }

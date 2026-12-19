@@ -33,3 +33,65 @@
 .product-name-sku {
     color: var(--app-text-secondary);
 }
+
+
+/* Combo products carry a quiet type badge beside the variant count. */
+
+.product-combo-badge {
+
+    display:
+        inline-flex;
+
+    align-items:
+        center;
+
+    padding:
+        1px 7px;
+
+    border-radius:
+        999px;
+
+    background:
+        var(--lumo-primary-color-10pct);
+
+    color:
+        var(--lumo-primary-text-color);
+
+    font-size:
+        var(--lumo-font-size-xs);
+
+    font-weight:
+        700;
+
+    letter-spacing:
+        0.02em;
+}
+
+/* Toolbar grid actions stay quiet until hovered or focused. */
+
+.list-view .toolbar .toolbar-grid-action {
+
+    color:
+        var(--app-text-muted);
+}
+
+.list-view .toolbar .toolbar-grid-action:hover {
+
+    color:
+        var(--lumo-primary-text-color);
+}
+
+.list-view .toolbar .toolbar-reset-filters {
+
+    color:
+        var(--app-text-muted);
+
+    font-size:
+        var(--lumo-font-size-s);
+}
+
+.list-view .toolbar .toolbar-reset-filters:hover {
+
+    color:
+        var(--app-text);
+}

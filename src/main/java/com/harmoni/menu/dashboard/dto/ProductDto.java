@@ -1,9 +1,11 @@
 package com.harmoni.menu.dashboard.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 import java.util.Date;
+import com.harmoni.menu.dashboard.model.ProductType;
 import java.util.List;
 
 /**
@@ -48,6 +50,21 @@ public class ProductDto {
 
     @JsonProperty("productImage")
     private ProductImageDto productImageDto;
+
+    /** The product sell type. SIMPLE by default. */
+    @JsonProperty("type")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private ProductType type;
+
+    /** Combo definition for COMBO products. */
+    @JsonProperty("combo")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private ProductComboUpsertDto combo;
+
+    /** Combo groups returned by the product detail/listing response. */
+    @JsonProperty("comboGroups")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private List<ProductComboGroupDto> comboGroups;
 
     /** The ids of the customizations attached to the product, bound to the {@code customizationIds} JSON property. */
 

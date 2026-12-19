@@ -81,11 +81,15 @@ public class Messages implements ApplicationContextAware {
         public static final String LABEL_REQUIRED = "label.required";
         public static final String LABEL_ALLOW_QUANTITY = "label.allowQuantity";
         public static final String LABEL_OPTIONAL = "label.optional";
+        public static final String LABEL_COMBO_GROUP = "label.comboGroup";
         public static final String LABEL_SEARCH = "label.search";
         public static final String LABEL_SELECTION_TYPE = "label.selectionType";
         public static final String LABEL_SERVICE = "label.service";
         public static final String LABEL_STORE = "label.store";
         public static final String LABEL_TIER = "label.tier";
+        public static final String LABEL_MIN_SELECT = "label.minSelect";
+        public static final String LABEL_MAX_SELECT = "label.maxSelect";
+        public static final String ACTION_ADD_COMBO_GROUP = "action.addComboGroup";
         public static final String NOTIFICATION_BRAND_CREATED = "notification.brand.created";
         public static final String NOTIFICATION_BRAND_INSERT_ERROR = "notification.brand.insertError";
         public static final String NOTIFICATION_BRAND_LOAD_FAILED = "notification.brand.loadFailed";
@@ -95,6 +99,7 @@ public class Messages implements ApplicationContextAware {
         public static final String NOTIFICATION_STORE_LOAD_FAILED = "notification.store.loadFailed";
         public static final String NOTIFICATION_CUSTOMIZATION_LOAD_FAILED = "notification.customization.loadFailed";
         public static final String NOTIFICATION_CUSTOMIZATION_REMOVED = "notification.customization.removed";
+        public static final String PREVIEW_COMBO_COMPOSITION = "preview.comboComposition";
         public static final String NOTIFICATION_CUSTOMIZATION_UPDATED = "notification.customization.updated";
         public static final String NOTIFICATION_CUSTOMER_NOT_FOUND = "notification.customer.notFound";
         public static final String NOTIFICATION_LOGIN_FAILED = "notification.login.failed";

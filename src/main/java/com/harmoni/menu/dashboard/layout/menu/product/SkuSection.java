@@ -5,27 +5,32 @@ import com.harmoni.menu.dashboard.dto.SkuTierPriceDto;
 import com.harmoni.menu.dashboard.dto.TierDto;
 import com.harmoni.menu.dashboard.layout.util.UiUtil;
 import com.harmoni.menu.dashboard.util.Messages;
-import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.grid.ColumnTextAlign;
-import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.NumberField;
 import com.vaadin.flow.component.textfield.TextField;
-import com.vaadin.flow.data.provider.ListDataProvider;
-import lombok.Getter;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import com.harmoni.menu.dashboard.layout.util.Css;
 
 /**
- * Owns the SKU/tier-price editing grid of the product form: row rendering, add,
+ * Owns the SKU/tier-price editor of the product form: card rendering, add,
  * delete and the draft-to-payload conversion. Edits are written directly into
  * {@link SkuTreeItem}, which is the single source of truth.
+ *
+ * <p>Each SKU renders as a compact card with its own name/description fields
+ * and a responsive grid of tier price inputs. The grid of tiers wraps instead
+ * of forcing horizontal scrolling, and the combo mode locks the editor to the
+ * single base SKU the backend requires.</p>
  */
 public class SkuSection {
 
@@ -34,28 +39,67 @@ public class SkuSection {
     private final List<TierDto> tierDtos;
     private final ProductFormDelegate delegate;
     private final List<SkuTreeItem> skuItems = new ArrayList<>();
-    private final ListDataProvider<SkuTreeItem> dataProvider;
-
-    @Getter
-    private final Grid<SkuTreeItem> grid = new Grid<>();
+    private final List<SkuCardFields> cardFields = new ArrayList<>();
+    private final VerticalLayout root = new VerticalLayout();
+    private final HorizontalLayout header = new HorizontalLayout();
+    private final VerticalLayout skuList = new VerticalLayout();
+    private boolean comboMode;
 
     /**
-     * Creates the section around the tier price columns and the grid that
-     * renders the {@link SkuTreeItem} drafts.
+     * Creates the section around the tier price editor.
      *
-     * @param tierDtos the price tiers shown as columns; prices are keyed by
+     * @param tierDtos the price tiers shown as inputs; prices are keyed by
      *                 tier id, so this list must stay stable for the life of
      *                 the section
      * @param delegate the owner form, used for feedback (e.g. delete guard)
      */
     public SkuSection(List<TierDto> tierDtos, ProductFormDelegate delegate) {
-        this.tierDtos = tierDtos;
+        this.tierDtos = tierDtos == null ? List.of() : tierDtos;
         this.delegate = delegate;
-        this.dataProvider = new ListDataProvider<>(skuItems);
-        grid.setDataProvider(dataProvider);
-        grid.setSelectionMode(Grid.SelectionMode.NONE);
-        grid.setEmptyStateText(Messages.get("grid.empty.sku"));
-        configureGrid();
+
+        root.addClassName("sku-section");
+        root.setPadding(false);
+        root.setSpacing(false);
+        root.setWidthFull();
+
+        header.addClassName("sku-section-header");
+        header.setWidthFull();
+        header.setPadding(false);
+        header.setSpacing(true);
+        header.setAlignItems(FlexComponent.Alignment.START);
+
+        skuList.addClassName("sku-list");
+        skuList.setWidthFull();
+        skuList.setPadding(false);
+        skuList.setSpacing(false);
+
+        root.add(header, skuList);
+        render();
+    }
+
+    /**
+     * @return the root layout to place inside the SKU &amp; Pricing tab
+     */
+    public VerticalLayout getLayout() {
+        return root;
+    }
+
+    /**
+     * Switches the editor between the multi-SKU simple mode and the single
+     * base-SKU combo mode.
+     *
+     * @param comboMode {@code true} for a combo product
+     */
+    public void setComboMode(boolean comboMode) {
+        if (this.comboMode == comboMode) {
+            return;
+        }
+        this.comboMode = comboMode;
+        render();
+    }
+
+    public boolean isComboMode() {
+        return comboMode;
     }
 
     /** Replaces all rows with the given product SKUs, or with a single empty row when null. */
@@ -66,19 +110,19 @@ public class SkuSection {
         } else {
             skuItems.add(toItem(null));
         }
-        dataProvider.refreshAll();
+        render();
         delegate.onContentChanged();
     }
 
     /**
-     * Appends a new editable SKU row to the model and refreshes the grid.
+     * Appends a new editable SKU row to the model and refreshes the editor.
      *
      * @param skuDto the existing SKU to seed the row with, or {@code null} to
      *               start from an empty row
      */
     public void addSku(SkuDto skuDto) {
         skuItems.add(toItem(skuDto));
-        dataProvider.refreshAll();
+        render();
         delegate.onContentChanged();
     }
 
@@ -94,18 +138,6 @@ public class SkuSection {
     }
 
     /**
-     * @return the toolbar holding the "Add SKU" action, to be placed above the grid
-     */
-    public HorizontalLayout getToolbar() {
-        Button addButton = UiUtil.addButton(Messages.get("action.addSku"), event -> addSku(null));
-        HorizontalLayout toolbar = new HorizontalLayout(addButton);
-        toolbar.addClassName(Css.TOOLBAR);
-        toolbar.setWidthFull();
-        toolbar.setJustifyContentMode(FlexComponent.JustifyContentMode.END);
-        return toolbar;
-    }
-
-    /**
      * @return {@code true} when at least one row has a non-blank SKU name,
      *         used as a prerequisite before attaching customizations
      */
@@ -115,24 +147,38 @@ public class SkuSection {
 
     /**
      * Validates the editable rows before save: every SKU needs a name, and every
-     * tier needs a price greater than zero. Shows an error dialog describing the
-     * first problem found.
+     * tier needs a price greater than zero. Problems are marked inline on the
+     * offending field and the first one takes focus, so the operator is shown
+     * where to fix the form instead of hunting for a toast.
      *
      * @return {@code true} when every row is valid
      */
     public boolean validate() {
-        for (SkuTreeItem item : skuItems) {
-            if (item.getSkuName() == null || item.getSkuName().trim().isEmpty()) {
-                delegate.showError(Messages.get("validation.sku.name"));
-                return false;
+        com.vaadin.flow.component.Component firstInvalid = null;
+        for (SkuCardFields fields : cardFields) {
+            boolean nameInvalid = fields.item.getSkuName() == null
+                    || fields.item.getSkuName().trim().isEmpty();
+            fields.nameField.setInvalid(nameInvalid);
+            fields.nameField.setErrorMessage(nameInvalid ? Messages.get("validation.sku.name") : null);
+            if (nameInvalid && firstInvalid == null) {
+                firstInvalid = fields.nameField;
             }
-            for (TierDto tier : tierDtos) {
-                Double price = item.getTierPrices().get(tier.getId());
-                if (price == null || price <= 0) {
-                    delegate.showError(Messages.get("validation.sku.price"));
-                    return false;
+            for (Map.Entry<Integer, NumberField> entry : fields.priceFields.entrySet()) {
+                Double price = fields.item.getTierPrices().get(entry.getKey());
+                boolean priceInvalid = price == null || price <= 0;
+                NumberField field = entry.getValue();
+                field.setInvalid(priceInvalid);
+                field.setErrorMessage(priceInvalid ? Messages.get("validation.sku.price") : null);
+                if (priceInvalid && firstInvalid == null) {
+                    firstInvalid = field;
                 }
             }
+        }
+        if (firstInvalid != null) {
+            if (firstInvalid instanceof com.vaadin.flow.component.Focusable<?> focusable) {
+                focusable.focus();
+            }
+            return false;
         }
         return true;
     }
@@ -175,23 +221,161 @@ public class SkuSection {
         return skuDtos;
     }
 
-    /**
-     * Configures the grid to render the SKU name, description, tier prices and
-     * delete button. The tier price columns are built dynamically from the
-     * {@link #tierDtos} list, which must remain stable for the life of the section.
-     */
-    private void configureGrid() {
-        grid.addClassName("sku-grid");
-        grid.removeAllColumns();
-        grid.addComponentColumn(this::applySkuNameTextField).setHeader(Messages.get(Messages.Keys.GRID_HEADER_NAME)).setFlexGrow(1);
-        grid.addComponentColumn(this::applySkuDescTextField).setHeader(Messages.get("grid.header.description")).setFlexGrow(1);
-        tierDtos.forEach(tier ->
-                grid.addComponentColumn(item -> applyTierPriceField(item, tier))
-                        .setHeader(tier.getName().toUpperCase())
-                        .setWidth("116px")
-                        .setTextAlign(ColumnTextAlign.END));
-        grid.addComponentColumn(this::applyButtonDelete).setWidth("72px");
-        grid.setAllRowsVisible(true);
+    // --------------------------------------------------------------- rendering
+
+    private void render() {
+        header.removeAll();
+        skuList.removeAll();
+        cardFields.clear();
+        renderHeader();
+        for (int index = 0; index < skuItems.size(); index++) {
+            skuList.add(skuCard(skuItems.get(index), index));
+        }
+    }
+
+    private void renderHeader() {
+        Span title = new Span(Messages.get(comboMode ? "sku.combo.title" : "sku.section.title"));
+        title.addClassName("sku-section-title");
+        Span hint = new Span(Messages.get(comboMode ? "sku.combo.hint" : "sku.section.hint"));
+        hint.addClassName("sku-section-hint");
+
+        VerticalLayout heading = new VerticalLayout(title, hint);
+        heading.setPadding(false);
+        heading.setSpacing(false);
+        heading.addClassName("sku-section-heading");
+        heading.setFlexGrow(1);
+        heading.getElement().getStyle().remove("width");
+        header.add(heading);
+
+        if (!comboMode) {
+            Button addButton = new Button(Messages.get("action.addSku"), VaadinIcon.PLUS.create());
+            addButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+            addButton.addClassName("sku-add-button");
+            addButton.addClickListener(event -> addSku(null));
+            header.add(addButton);
+        }
+    }
+
+    private Div skuCard(SkuTreeItem item, int index) {
+        Div card = new Div();
+        card.addClassName("sku-card");
+        if (comboMode) {
+            card.addClassName("sku-card-base");
+        }
+
+        if (!comboMode) {
+            card.add(cardHeader(item, index));
+        }
+
+        SkuCardFields fields = new SkuCardFields(item);
+        cardFields.add(fields);
+        card.add(cardFields(fields), priceGrid(fields));
+        return card;
+    }
+
+    private HorizontalLayout cardHeader(SkuTreeItem item, int index) {
+        Span title = new Span(Messages.get("sku.card.title", index + 1));
+        title.addClassName("sku-card-title");
+
+        HorizontalLayout cardHeader = new HorizontalLayout(title);
+        cardHeader.addClassName("sku-card-header");
+        cardHeader.setWidthFull();
+        cardHeader.setPadding(false);
+        cardHeader.setSpacing(true);
+        cardHeader.setAlignItems(FlexComponent.Alignment.CENTER);
+        cardHeader.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
+
+        if (skuItems.size() > MIN_SKUS) {
+            Button remove = UiUtil.deleteButton(Messages.get("sku.remove"));
+            remove.addClickListener(event -> removeSku(item));
+            cardHeader.add(remove);
+        }
+        return cardHeader;
+    }
+
+    private Div cardFields(SkuCardFields fields) {
+        SkuTreeItem item = fields.item;
+        TextField nameField = new TextField(Messages.get("sku.field.name"));
+        nameField.setPlaceholder(Messages.get("sku.field.namePlaceholder"));
+        nameField.setValue(item.getSkuName() == null ? "" : item.getSkuName());
+        nameField.setClearButtonVisible(true);
+        nameField.setRequiredIndicatorVisible(true);
+        nameField.setWidthFull();
+        nameField.addClassName("sku-field");
+        nameField.addValueChangeListener(event -> {
+            item.setSkuName(event.getValue() == null ? "" : event.getValue());
+            clearIfFixed(nameField);
+            delegate.onContentChanged();
+        });
+        fields.nameField = nameField;
+
+        TextField descField = new TextField(Messages.get("sku.field.description"));
+        descField.setPlaceholder(Messages.get("sku.field.descriptionPlaceholder"));
+        descField.setValue(item.getSkuDesc() == null ? "" : item.getSkuDesc());
+        descField.setClearButtonVisible(true);
+        descField.setWidthFull();
+        descField.addClassName("sku-field");
+        descField.addValueChangeListener(event -> {
+            item.setSkuDesc(event.getValue() == null ? "" : event.getValue());
+            delegate.onContentChanged();
+        });
+
+        Div row = new Div(nameField, descField);
+        row.addClassName("sku-card-fields");
+        return row;
+    }
+
+    private Div priceGrid(SkuCardFields fields) {
+        Div priceGrid = new Div();
+        priceGrid.addClassName("sku-price-grid");
+        for (TierDto tier : tierDtos) {
+            priceGrid.add(priceField(fields, tier));
+        }
+        return priceGrid;
+    }
+
+    private NumberField priceField(SkuCardFields fields, TierDto tier) {
+        SkuTreeItem item = fields.item;
+        NumberField field = new NumberField(tierLabel(tier));
+        field.addClassNames("sku-price-field", "money-field");
+        field.setWidthFull();
+        field.setMin(0);
+        field.setStep(500);
+        field.setPlaceholder("0");
+        field.setRequiredIndicatorVisible(true);
+        field.setPrefixComponent(new Span(Messages.get("sku.price.currency")));
+        Double current = item.getTierPrices().get(tier.getId());
+        field.setValue(current == null || current <= 0 ? null : current);
+        field.addValueChangeListener(event -> {
+            double value = event.getValue() == null ? 0.0 : Math.max(0, event.getValue());
+            item.getTierPrices().put(tier.getId(), value);
+            clearIfFixed(field);
+            delegate.onContentChanged();
+        });
+        fields.priceFields.put(tier.getId(), field);
+        return field;
+    }
+
+    private static void clearIfFixed(NumberField field) {
+        Double value = field.getValue();
+        if (field.isInvalid() && value != null && value > 0) {
+            field.setInvalid(false);
+            field.setErrorMessage(null);
+        }
+    }
+
+    private static void clearIfFixed(TextField field) {
+        String value = field.getValue();
+        if (field.isInvalid() && value != null && !value.trim().isEmpty()) {
+            field.setInvalid(false);
+            field.setErrorMessage(null);
+        }
+    }
+
+    private static String tierLabel(TierDto tier) {
+        return tier == null || tier.getName() == null || tier.getName().isBlank()
+                ? Messages.get(Messages.Keys.LABEL_TIER)
+                : tier.getName();
     }
 
     /**
@@ -222,61 +406,18 @@ public class SkuSection {
             return;
         }
         skuItems.remove(skuTreeItem);
-        dataProvider.refreshAll();
+        render();
         delegate.onContentChanged();
     }
 
-    /**
-     * @param skuTreeItem the row being rendered
-     * @return a delete button that removes the given row from the model
-     */
-    private Component applyButtonDelete(SkuTreeItem skuTreeItem) {
-        return UiUtil.deleteButton(event -> removeSku(skuTreeItem));
-    }
+    /** Field references for one rendered SKU card. */
+    private static final class SkuCardFields {
+        private final SkuTreeItem item;
+        private final Map<Integer, NumberField> priceFields = new LinkedHashMap<>();
+        private TextField nameField;
 
-    /**
-     * @param skuTreeItem the row being rendered
-     * @return a text field that edits the SKU name for the given row
-     */
-    private TextField applySkuNameTextField(SkuTreeItem skuTreeItem) {
-        TextField textField = new TextField();
-        textField.setValue(skuTreeItem.getSkuName() == null ? "" : skuTreeItem.getSkuName());
-        textField.addValueChangeListener(changeEvent -> {
-            skuTreeItem.setSkuName(changeEvent.getValue() == null ? "" : changeEvent.getValue());
-            delegate.onContentChanged();
-        });
-        return textField;
-    }
-
-    /**
-     * @param skuTreeItem the row being rendered
-     * @return a text field that edits the SKU description for the given row
-     */
-    private TextField applySkuDescTextField(SkuTreeItem skuTreeItem) {
-        TextField textField = new TextField();
-        textField.setValue(skuTreeItem.getSkuDesc() == null ? "" : skuTreeItem.getSkuDesc());
-        textField.addValueChangeListener(changeEvent -> {
-            skuTreeItem.setSkuDesc(changeEvent.getValue() == null ? "" : changeEvent.getValue());
-            delegate.onContentChanged();
-        });
-        return textField;
-    }
-
-    /**
-     * @param skuTreeItem the row being rendered
-     * @param tier        the price tier for the column being rendered
-     * @return a number field that edits the price for the given SKU and tier
-     */
-    private NumberField applyTierPriceField(SkuTreeItem skuTreeItem, TierDto tier) {
-        NumberField numberField = new NumberField();
-        numberField.setValue(skuTreeItem.getTierPrices().get(tier.getId()) == null
-                ? 0.0 : skuTreeItem.getTierPrices().get(tier.getId()));
-        numberField.addClassNames("tier-price-field", "money-field");
-        numberField.addValueChangeListener(changeEvent -> {
-            skuTreeItem.getTierPrices().put(tier.getId(),
-                    changeEvent.getValue() == null ? 0.0 : changeEvent.getValue());
-            delegate.onContentChanged();
-        });
-        return numberField;
+        private SkuCardFields(SkuTreeItem item) {
+            this.item = item;
+        }
     }
 }

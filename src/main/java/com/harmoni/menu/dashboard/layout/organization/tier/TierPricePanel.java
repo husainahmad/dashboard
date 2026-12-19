@@ -51,6 +51,7 @@ public class TierPricePanel extends TierPanel {
     private final TextField search = new TextField();
     private final NumberField markup = new NumberField();
     private final Button applyMarkup = new Button(Messages.get("tier.price.applyMarkup"));
+    private final HorizontalLayout markupRow = new HorizontalLayout();
     private final Grid<TierSkuRow> grid = new Grid<>();
     private final List<TierSkuRow> rows = new ArrayList<>();
     private final Map<Integer, TierSkuRow> changedRows = new LinkedHashMap<>();
@@ -111,10 +112,12 @@ public class TierPricePanel extends TierPanel {
         applyMarkup.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
         applyMarkup.addClickListener(event -> applyMarkup());
 
-        HorizontalLayout markupRow = new HorizontalLayout(
-                new Span(Messages.get("tier.price.bulkMarkup")), markup, applyMarkup);
+        markupRow.add(new Span(Messages.get("tier.price.bulkMarkup")), markup, applyMarkup);
         markupRow.setAlignItems(FlexComponent.Alignment.CENTER);
         markupRow.setSpacing(true);
+        // Hide the whole row, label included, so read-only users do not see a
+        // dangling "Bulk markup" caption with no control beside it.
+        markupRow.setVisible(!isReadOnly());
 
         HorizontalLayout toolbar = new HorizontalLayout(search, markupRow);
         toolbar.addClassName("tier-price-toolbar");
@@ -122,10 +125,6 @@ public class TierPricePanel extends TierPanel {
         toolbar.setAlignItems(FlexComponent.Alignment.CENTER);
         toolbar.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
         toolbar.setFlexGrow(1, search);
-        if (isReadOnly()) {
-            markup.setVisible(false);
-            applyMarkup.setVisible(false);
-        }
         return toolbar;
     }
 
@@ -250,18 +249,36 @@ public class TierPricePanel extends TierPanel {
         if (percent == null) {
             return;
         }
+        boolean anyChanged = false;
         for (TierSkuRow row : rows) {
-            if (row.getTierPrice() != null) {
-                row.setTierPrice(row.getTierPrice() * (1 + percent / 100d));
-                if (row.isChanged()) {
-                    changedRows.put(row.getSkuId(), row);
-                } else {
-                    changedRows.remove(row.getSkuId());
-                }
+            Double current = row.getTierPrice();
+            if (current == null) {
+                continue;
             }
+            row.setTierPrice(markedUp(current, percent));
+            if (row.isChanged()) {
+                changedRows.put(row.getSkuId(), row);
+            } else {
+                changedRows.remove(row.getSkuId());
+            }
+            anyChanged = true;
         }
-        grid.getDataProvider().refreshAll();
-        markDirty();
+        if (anyChanged) {
+            grid.getDataProvider().refreshAll();
+            markDirty();
+        }
+    }
+
+    /**
+     * Applies a percentage markup to a price, rounded to the nearest whole
+     * currency unit because tier prices are stored and shown without decimals.
+     *
+     * @param price   the current price, never {@code null}
+     * @param percent the markup percentage, positive or negative
+     * @return the marked-up price, never below zero
+     */
+    static double markedUp(double price, double percent) {
+        return Math.max(0d, Math.round(price * (1 + percent / 100d)));
     }
 
     @Override

@@ -6,6 +6,7 @@ import com.harmoni.menu.dashboard.dto.ProductCustomizationDto;
 import com.harmoni.menu.dashboard.dto.ProductDto;
 import com.harmoni.menu.dashboard.dto.TierDto;
 import com.harmoni.menu.dashboard.layout.enums.SelectionType;
+import com.harmoni.menu.dashboard.model.ProductType;
 import com.harmoni.menu.dashboard.layout.util.Css;
 import com.harmoni.menu.dashboard.layout.util.UiUtil;
 import com.harmoni.menu.dashboard.util.Messages;
@@ -53,8 +54,16 @@ public class ProductPreview extends Div {
     private final Span noImageLabel = new Span();
     private final Span nameLabel = new Span();
     private final Span categoryLabel = new Span();
+    private final Div comboPriceSection = new Div();
+    private final Span comboPriceValue = new Span();
     private final Div priceSection = new Div();
     private final Div priceHost = new Div();
+    private Div priceTitle;
+    private final Span typeBadge = new Span(Messages.get("preview.combo.badge"));
+    private final Div comboSection = new Div();
+    private final Div comboHost = new Div();
+    private final Div rangeSection = new Div();
+    private final Div rangeHost = new Div();
     private final Div customizationSection = new Div();
     private final Div customizationHost = new Div();
     private final Div descriptionSection = new Div();
@@ -65,7 +74,10 @@ public class ProductPreview extends Div {
         setWidthFull();
         renderImage();
         renderHeader();
+        renderComboPrice();
         renderPrices();
+        renderComboRange();
+        renderComboComposition();
         renderCustomizations();
         renderDescription();
     }
@@ -111,6 +123,7 @@ public class ProductPreview extends Div {
      */
     private void renderHeader() {
         nameLabel.addClassNames(LumoUtility.FontSize.LARGE, LumoUtility.FontWeight.SEMIBOLD);
+        nameLabel.addClassName("product-preview-name");
         // anywhere, not break-word: it is the variant that also shrinks min-content
         // width, so a long unbroken name wraps instead of widening the whole panel.
         nameLabel.getStyle()
@@ -118,11 +131,21 @@ public class ProductPreview extends Div {
                 .set(Css.OVERFLOW_WRAP, "anywhere");
 
         categoryLabel.addClassNames(LumoUtility.FontSize.SMALL, LumoUtility.FontWeight.MEDIUM);
+        categoryLabel.addClassName("product-preview-category");
         categoryLabel.getStyle()
                 .set(Css.COLOR, "var(--app-text-muted)")
                 .set(Css.OVERFLOW_WRAP, "anywhere");
 
-        VerticalLayout header = new VerticalLayout(nameLabel, categoryLabel);
+        typeBadge.addClassName("product-preview-type-badge");
+        typeBadge.setVisible(false);
+
+        HorizontalLayout nameRow = new HorizontalLayout(nameLabel, typeBadge);
+        nameRow.addClassName("product-preview-name-row");
+        nameRow.setPadding(false);
+        nameRow.setSpacing(true);
+        nameRow.setAlignItems(FlexComponent.Alignment.CENTER);
+
+        VerticalLayout header = new VerticalLayout(nameRow, categoryLabel);
         header.addClassName("product-preview-section");
         header.setPadding(false);
         header.setSpacing(false);
@@ -133,11 +156,36 @@ public class ProductPreview extends Div {
 
     // --------------------------------------------------------------- prices
 
+    private void renderComboPrice() {
+        comboPriceValue.addClassName("product-preview-combo-price-value");
+        comboPriceSection.add(comboPriceValue);
+        comboPriceSection.addClassName("product-preview-combo-price");
+        comboPriceSection.setVisible(false);
+        add(comboPriceSection);
+    }
+
     private void renderPrices() {
         priceSection.addClassName("product-preview-section");
         priceHost.addClassName("product-preview-price-host");
-        priceSection.add(groupTitle(GROUP_PRICES), priceHost);
+        priceTitle = groupTitle(GROUP_PRICES);
+        priceSection.add(priceTitle, priceHost);
         add(priceSection);
+    }
+
+    private void renderComboComposition() {
+        comboSection.addClassName("product-preview-section");
+        comboHost.addClassName("product-preview-combo-host");
+        comboSection.add(groupTitle("preview.group.comboComposition"), comboHost);
+        comboSection.setVisible(false);
+        add(comboSection);
+    }
+
+    private void renderComboRange() {
+        rangeSection.addClassName("product-preview-section");
+        rangeHost.addClassName("product-preview-range-host");
+        rangeSection.add(groupTitle("preview.group.comboRange"), rangeHost);
+        rangeSection.setVisible(false);
+        add(rangeSection);
     }
 
     private void renderCustomizations() {
@@ -156,13 +204,7 @@ public class ProductPreview extends Div {
      */
     private static Div groupTitle(String key) {
         Div title = new Div(Messages.get(key));
-        title.getStyle()
-                .set(Css.FONT_SIZE, "var(--lumo-font-size-xs)")
-                .set(Css.FONT_WEIGHT, "600")
-                .set("text-transform", "uppercase")
-                .set("letter-spacing", "0.04em")
-                .set(Css.COLOR, "var(--lumo-tertiary-text-color)")
-                .set(Css.MARGIN, "0 0 var(--lumo-space-xs) 0");
+        title.addClassName("product-preview-group-title");
         return title;
     }
 
@@ -362,6 +404,17 @@ public class ProductPreview extends Div {
      */
     public void updatePreview(ProductDto product, List<SkuTreeItem> skus, List<TierDto> tiers,
                               List<ProductCustomizationDto> customizations) {
+        updatePreview(product, skus, tiers, customizations, ProductType.SIMPLE, null, null);
+    }
+
+    /**
+     * Combo-aware repaint. The SIMPLE branch preserves the original preview
+     * behavior; the COMBO branch swaps in combo pricing, composition, and range.
+     */
+    public void updatePreview(ProductDto product, List<SkuTreeItem> skus, List<TierDto> tiers,
+                              List<ProductCustomizationDto> customizations,
+                              ProductType type, List<ComboGroupDraft> comboGroups,
+                              ComboPriceRange range) {
         String name = product == null ? null : product.getName();
         nameLabel.setText(orPlaceholder(name));
 
@@ -381,8 +434,116 @@ public class ProductPreview extends Div {
         descriptionLabel.setText(orDash(description));
         descriptionSection.setVisible(description != null && !description.isBlank());
 
+        if (type == ProductType.COMBO) {
+            updateComboPreview(skus, tiers, comboGroups, range);
+            return;
+        }
+
+        typeBadge.setText("");
+        typeBadge.setVisible(false);
+        comboPriceSection.setVisible(false);
+        comboPriceValue.setText("");
+        comboSection.setVisible(false);
+        comboHost.removeAll();
+        rangeSection.setVisible(false);
+        rangeHost.removeAll();
+        priceSection.setVisible(true);
+        priceTitle.setText(Messages.get(GROUP_PRICES));
         buildPriceMatrix(skus, tiers);
         buildCustomizations(customizations);
+    }
+
+    private void updateComboPreview(List<SkuTreeItem> skus, List<TierDto> tiers,
+                                    List<ComboGroupDraft> comboGroups, ComboPriceRange range) {
+        typeBadge.setText(Messages.get("preview.combo.badge"));
+        typeBadge.setVisible(true);
+
+        comboPriceSection.setVisible(true);
+        comboPriceValue.setText(range != null && range.hasBasePrice()
+                ? UiUtil.rupiah(range.basePrice())
+                : orDash(null));
+
+        priceSection.setVisible(false);
+        priceHost.removeAll();
+
+        comboSection.setVisible(true);
+        buildComboComposition(comboGroups);
+
+        rangeSection.setVisible(true);
+        rangeSection.setVisible(true);
+        buildComboRange(range);
+
+        customizationSection.setVisible(false);
+        customizationHost.removeAll();
+    }
+
+    private void buildComboComposition(List<ComboGroupDraft> groups) {
+        comboHost.removeAll();
+        if (ObjectUtils.isEmpty(groups)) {
+            comboHost.add(muted(Messages.get("combo.empty")));
+            return;
+        }
+        for (ComboGroupDraft group : groups) {
+            if (group == null) {
+                continue;
+            }
+            Div row = new Div();
+            row.addClassName("product-preview-combo-group");
+
+            Span summary = new Span(group.getName() == null || group.getName().isBlank()
+                    ? orDash(group.getName())
+                    : group.getName());
+            summary.addClassName("product-preview-combo-group-name");
+            Span rule = new Span(" \u00b7 " + ComboFormatting.selectionRuleText(group));
+            rule.addClassName("product-preview-combo-group-rule");
+            HorizontalLayout title = new HorizontalLayout(summary, rule);
+            title.setPadding(false);
+            title.setSpacing(false);
+            title.setAlignItems(FlexComponent.Alignment.BASELINE);
+            title.addClassName("product-preview-combo-group-title");
+            row.add(title);
+
+            int count = group.getComponents() == null ? 0 : group.getComponents().size();
+            Span available = new Span(Messages.get("combo.group.optionsAvailable", count));
+            available.addClassName("product-preview-combo-rule");
+            row.add(available);
+
+            comboHost.add(row);
+        }
+    }
+
+    private void buildComboRange(ComboPriceRange range) {
+        rangeHost.removeAll();
+        boolean complete = range != null && range.isComplete();
+        rangeHost.add(summaryRow(Messages.get("preview.combo.basePrice"),
+                range != null && range.hasBasePrice() ? UiUtil.rupiah(range.basePrice()) : orDash(null),
+                "product-preview-range-base"));
+        rangeHost.add(summaryRow(Messages.get("preview.combo.maxExtraCharge"),
+                complete ? UiUtil.rupiah(Math.max(0, range.maxPrice() - range.basePrice())) : orDash(null),
+                "product-preview-range-extra"));
+        rangeHost.add(summaryRow(Messages.get("preview.combo.minPrice"),
+                complete ? UiUtil.rupiah(range.minPrice()) : orDash(null),
+                "product-preview-range-min"));
+        rangeHost.add(summaryRow(Messages.get("preview.combo.maxPrice"),
+                complete ? UiUtil.rupiah(range.maxPrice()) : orDash(null),
+                "product-preview-range-max"));
+        if (!complete) {
+            rangeHost.add(muted(Messages.get("preview.combo.incomplete")));
+        } else if (range.tierName() != null && !range.tierName().isBlank()) {
+            rangeHost.add(muted(Messages.get("combo.pricing.tierNote", range.tierName())));
+        }
+    }
+
+    private static Div summaryRow(String labelText, String valueText, String className) {
+        Div row = new Div();
+        row.addClassName("product-preview-range-row");
+        row.addClassName(className);
+        Span label = new Span(labelText);
+        label.addClassName("product-preview-range-label");
+        Span value = new Span(valueText);
+        value.addClassName("product-preview-range-value");
+        row.add(label, value);
+        return row;
     }
 
     private static String orPlaceholder(String value) {

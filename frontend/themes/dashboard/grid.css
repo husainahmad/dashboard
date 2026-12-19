@@ -57,9 +57,14 @@ vaadin-grid vaadin-big-decimal-field.money-field {
 
 vaadin-grid::part(header-cell) {
 
-    background:
-        var(--lumo-contrast-5pct),
+    /* Opaque surface: the sticky header must hide rows scrolling beneath it.
+     * A translucent tint over an opaque base keeps the subtle header tone
+     * without letting body content show through while the grid scrolls. */
+    background-color:
         var(--app-surface);
+
+    background-image:
+        linear-gradient(var(--lumo-contrast-5pct), var(--lumo-contrast-5pct));
 
     color:
         var(--app-text-secondary);

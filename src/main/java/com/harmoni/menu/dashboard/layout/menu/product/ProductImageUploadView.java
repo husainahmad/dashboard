@@ -68,8 +68,8 @@ public class ProductImageUploadView extends VerticalLayout {
         setPadding(false);
         setSpacing(false);
 
-        image.getStyle().set(Css.WIDTH, "64px")
-                .set(Css.HEIGHT, "64px")
+        image.getStyle().set(Css.WIDTH, "72px")
+                .set(Css.HEIGHT, "72px")
                 .set("object-fit", "cover")
                 .set("border-radius", "var(--lumo-border-radius-l)")
                 .set("border", Css.HAIRLINE_BORDER)
@@ -78,9 +78,8 @@ public class ProductImageUploadView extends VerticalLayout {
 
         placeholderIcon.setSize("28px");
         placeholderIcon.setColor("var(--lumo-contrast-30pct)");
-        imageTitle.getStyle().set(Css.FONT_WEIGHT, "600");
-        imageHint.getStyle().set(Css.FONT_SIZE, "var(--lumo-font-size-s)")
-                .set(Css.COLOR, "var(--lumo-secondary-text-color)");
+        imageTitle.addClassName("product-image-field-label");
+        imageHint.addClassName("upload-file-hint");
 
         MemoryBuffer buffer = new MemoryBuffer();
         Upload upload = new Upload(buffer);
@@ -94,6 +93,7 @@ public class ProductImageUploadView extends VerticalLayout {
         upload.setUploadButton(browseButton);
 
         removeButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ERROR);
+        removeButton.addClassName("upload-remove-button");
         removeButton.setVisible(false);
         removeButton.addClickListener(event -> clearImage());
 
@@ -111,37 +111,48 @@ public class ProductImageUploadView extends VerticalLayout {
         });
 
         HorizontalLayout actions = new HorizontalLayout(upload, removeButton);
+        actions.addClassName("upload-actions");
         actions.setAlignItems(FlexComponent.Alignment.CENTER);
         actions.setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
         actions.setFlexShrink(0);
 
         VerticalLayout thumbnail = new VerticalLayout();
         thumbnail.setClassName("product-image-thumbnail");
-        thumbnail.setWidth("64px");
-        thumbnail.setHeight("64px");
+        thumbnail.setWidth("72px");
+        thumbnail.setHeight("72px");
         thumbnail.setPadding(false);
         thumbnail.setSpacing(false);
         thumbnail.setFlexShrink(0);
         thumbnail.setAlignItems(FlexComponent.Alignment.CENTER);
         thumbnail.setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
         thumbnail.add(image, placeholderIcon);
-        thumbnail.setVisible(false);
+        thumbnail.setVisible(true);
 
-        VerticalLayout labels = new VerticalLayout(imageTitle, imageHint);
+        VerticalLayout labels = new VerticalLayout(imageHint);
+        labels.addClassName("upload-labels");
         labels.setPadding(false);
         labels.setSpacing(false);
         labels.setFlexGrow(1);
+        labels.getElement().getStyle().remove("width");
 
-        HorizontalLayout tile = new HorizontalLayout();
+        HorizontalLayout tile = new HorizontalLayout(thumbnail, labels, actions);
         tile.addClassName("upload-tile");
         tile.setWidthFull();
         tile.setPadding(true);
         tile.setSpacing(true);
         tile.setAlignItems(FlexComponent.Alignment.CENTER);
         tile.setJustifyContentMode(FlexComponent.JustifyContentMode.START);
-        tile.add(thumbnail, labels, actions);
+        tile.addClassName("has-thumbnail");
 
-        add(tile);
+        add(imageTitle, tile);
+    }
+
+    private void updateFileHint(String fileName) {
+        if (fileName == null || fileName.isBlank()) {
+            imageHint.setText(Messages.get("label.imageHint"));
+        } else {
+            imageHint.setText(fileName);
+        }
     }
 
     /**
@@ -180,7 +191,10 @@ public class ProductImageUploadView extends VerticalLayout {
     private void processResponse(RestAPIResponse restAPIResponse) {
         if (ObjectUtils.isNotEmpty(restAPIResponse.getData())) {
             productImageDto = ObjectUtil.convertValueToObject(restAPIResponse.getData(), ProductImageDto.class);
-            UiUtil.safeAccess(ui, () -> setImage(productImageDto.getUrl()));
+            UiUtil.safeAccess(ui, () -> {
+                setImage(productImageDto.getUrl());
+                updateFileHint(productImageDto.getFileName());
+            });
         }
     }
 
@@ -207,6 +221,7 @@ public class ProductImageUploadView extends VerticalLayout {
             return;
         }
         this.productImageDto = dto;
+        updateFileHint(dto.getFileName());
         setImage(dto.getUrl());
     }
 
@@ -219,6 +234,7 @@ public class ProductImageUploadView extends VerticalLayout {
         showImageState(false);
         removeButton.setVisible(false);
         productImageDto = null;
+        updateFileHint(null);
         fireImageChanged();
     }
 
